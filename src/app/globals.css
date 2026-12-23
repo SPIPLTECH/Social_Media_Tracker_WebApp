@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens - soft premium SaaS: pastel violet-to-sky canvas, white rounded cards with
+ * indigo-tinted shadows, indigo primary and sky-blue secondary, navy ink, Poppins.
+ * Tailwind's default ramps are remapped here so every component picks up the theme.
+ */
+@theme {
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+
+  /* Brand indigo */
+  --color-brand-50: #eef0ff;
+  --color-brand-100: #e0e3ff;
+  --color-brand-200: #c6caff;
+  --color-brand-300: #a5a9fb;
+  --color-brand-500: #6c63f6;
+  --color-brand-600: #5146e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-brand-900: #1e1b4b;
+
+  /* Secondary sky */
+  --color-sky-brand: #1ea5f5;
+
+  /* Neutrals (navy ink) */
+  --color-slate-50: #f7f8fc;
+  --color-slate-100: #f1f2f8;
+  --color-slate-200: #e5e7f1;
+  --color-slate-300: #d0d3e2;
+  --color-slate-400: #a2a6bd;
+  --color-slate-500: #757993;
+  --color-slate-600: #575b77;
+  --color-slate-700: #3d405e;
+  --color-slate-800: #272948;
+  --color-slate-900: #1c1d3b;
+  --color-slate-950: #0f1028;
+
+  /* Success */
+  --color-emerald-50: #dcfff1;
+  --color-emerald-100: #baf3db;
+  --color-emerald-200: #7ee2b8;
+  --color-emerald-300: #4bce97;
+  --color-emerald-400: #2abb7f;
+  --color-emerald-500: #22a06b;
+  --color-emerald-600: #1f845a;
+  --color-emerald-700: #216e4e;
+  --color-emerald-800: #164b35;
+
+  /* Danger */
+  --color-red-50: #ffeceb;
+  --color-red-100: #ffd5d2;
+  --color-red-200: #fd9891;
+  --color-red-300: #f87168;
+  --color-red-400: #f15b50;
+  --color-red-500: #e2483d;
+  --color-red-600: #c9372c;
+  --color-red-700: #ae2e24;
+  --color-red-800: #5d1f1a;
+
+  /* Warning */
+  --color-amber-50: #fff7d6;
+  --color-amber-100: #f8e6a0;
+  --color-amber-200: #f5cd47;
+  --color-amber-300: #e2b203;
+  --color-amber-400: #cf9f02;
+  --color-amber-500: #b38600;
+  --color-amber-600: #946f00;
+  --color-amber-700: #7f5f01;
+  --color-amber-800: #533f04;
+
+  /* Discovery (purple) */
+  --color-violet-50: #f3f0ff;
+  --color-violet-100: #dfd8fd;
+  --color-violet-700: #5e4db2;
+  --color-violet-800: #352c63;
+
+  --color-canvas: #f4f5fb;
+  --color-sunken: #f1f2f8;
+
+  /* Rounded cards, indigo-tinted soft shadows */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --shadow-xs: 0 1px 2px #1c1d3b0a;
+  --shadow-sm: 0 2px 8px -2px #3d3a9c14, 0 1px 2px #1c1d3b0a;
+  --shadow-md: 0 12px 32px -14px #3d3a9c33, 0 2px 6px -2px #1c1d3b0d;
+  --shadow-lg: 0 20px 44px -16px #3d3a9c40, 0 4px 10px -4px #1c1d3b12;
+  --shadow-xl: 0 28px 60px -20px #3d3a9c4d, 0 6px 14px -6px #1c1d3b14;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    background:
+      radial-gradient(50% 60% at 0% 0%, #e7d6ff 0%, transparent 70%),
+      radial-gradient(45% 55% at 100% 0%, #c8e7ff 0%, transparent 70%),
+      linear-gradient(180deg, #eef0ff 0%, #f4f5fb 340px);
+    background-attachment: fixed;
+    color: var(--color-slate-900);
+    font-size: 14px;
+    line-height: 20px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-slate-900);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .input {
+    @apply block w-full rounded-md border border-transparent bg-slate-100 px-4 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors hover:bg-slate-200/70 focus:border-brand-300 focus:bg-white focus:ring-4 focus:ring-brand-500/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium text-slate-600;
+  }
+}
+
+/* Premium white card (slightly translucent over the pastel canvas) */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.9);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow: 0 12px 32px -14px rgb(61 58 156 / 0.22), 0 2px 6px -2px rgb(28 29 59 / 0.05);
+}

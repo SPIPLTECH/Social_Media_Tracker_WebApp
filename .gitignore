@@ -1,0 +1,23 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets
+.env
+.env.local
+.env.*.local
+
+# Source data files contain ALC contact details - never commit them
+data/*.xlsx
+data/*.csv
+
+.vercel
+npm-debug.log*
+
+# Local data and logs
+data/*.xlsx
+logs/

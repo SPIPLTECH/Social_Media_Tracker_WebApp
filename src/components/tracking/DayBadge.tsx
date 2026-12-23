@@ -1,0 +1,20 @@
+import { Lozenge, type LozengeTone } from "@/components/ui/StatusBadge";
+
+export type DayStatusValue = "POSTED" | "NO_POST_YET" | "NOT_POSTED" | "NOT_TRACKABLE" | "NOT_CHECKED" | "UNAVAILABLE" | "NO_ACCOUNT" | "FUTURE";
+
+const CFG: Record<DayStatusValue, { label: string; tone: LozengeTone }> = {
+  POSTED: { label: "Posted", tone: "success" },
+  NOT_POSTED: { label: "Not posted", tone: "removed" },
+  NO_POST_YET: { label: "Not yet", tone: "removed" },
+  NOT_TRACKABLE: { label: "Can't see", tone: "moved" },
+  UNAVAILABLE: { label: "Unavailable", tone: "default" },
+  NOT_CHECKED: { label: "No data", tone: "default" },
+  NO_ACCOUNT: { label: "No account", tone: "default" },
+  FUTURE: { label: "—", tone: "default" },
+};
+
+/** Posted / Not posted / No data lozenge used across the status pages. */
+export function DayBadge({ status }: { status: DayStatusValue }) {
+  const c = CFG[status] ?? CFG.NOT_CHECKED;
+  return <Lozenge tone={c.tone}>{c.label}</Lozenge>;
+}
