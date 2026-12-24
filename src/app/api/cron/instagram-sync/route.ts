@@ -15,6 +15,25 @@ export const maxDuration = 60;
  *  3. Start Facebook checks at the APIFY_RUN_AT_HOURS slots, within APIFY_MONTHLY_BUDGET_USD.
  * Every step is idempotent, so repeated or overlapping calls are safe.
  */
+/** Settings the scheduled sync needs. Only names are ever reported, never values. */
+const REQUIRED_ENV = [
+  "MONGODB_URI",
+  "AUTH_SECRET",
+  "CRON_SECRET",
+  "META_ACCESS_TOKEN",
+  "META_IG_BUSINESS_ACCOUNT_ID",
+  "APIFY_TOKEN",
+  "APIFY_PLATFORMS",
+  "APIFY_RUN_AT_HOURS",
+  "APIFY_FACEBOOK_ACTOR",
+  "APIFY_FACEBOOK_FALLBACK_ACTOR",
+  "APIFY_POSTS_PER_PROFILE",
+  "APIFY_MONTHLY_BUDGET_USD",
+  "CAMPAIGN_START_DATE",
+  "INSTAGRAM_ACTIVE_HOURS",
+  "INSTAGRAM_RECHECK_MINUTES",
+] as const;
+
 async function run(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || secret.length < 16) throw new ApiError(503, "CRON_SECRET is not configured", "NOT_CONFIGURED");
@@ -23,7 +42,8 @@ async function run(req: Request) {
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw new ApiError(401, "Unauthorized", "UNAUTHORIZED");
 
   await connectDB();
-  const result: Record<string, unknown> = {};
+  const missing = REQUIRED_ENV.filter((k) => !process.env[k]?.trim());
+  const result: Record<string, unknown> = { config: missing.length ? { ok: false, missing } : { ok: true } };
 
   if (!withinActiveHours(process.env.INSTAGRAM_ACTIVE_HOURS ?? "7-23")) {
     result.instagramApi = { skipped: true, reason: "Outside INSTAGRAM_ACTIVE_HOURS" };
