@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowDown, Pencil, Search, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, Check, Link2, Pencil, Search, X } from "lucide-react";
 
 export interface AlcRow {
   _id: string;
@@ -12,6 +12,7 @@ export interface AlcRow {
   instagramUrl: string | null;
   facebookUrl: string | null;
   issues: string[];
+  facebookConnected?: boolean;
   todayStatus: string;
   instagramToday: string;
   facebookToday: string;
@@ -40,7 +41,7 @@ const TODAY_LABEL: Record<string, string> = {
 };
 
 /** Today's status for one platform: green when posted, grey otherwise. */
-function PlatformChip({ label, status, href }: { label: string; status: string; href: string | null }) {
+function PlatformChip({ label, status, href, connected = false }: { label: string; status: string; href: string | null; connected?: boolean }) {
   const posted = status === "POSTED";
   const none = status === "NO_ACCOUNT";
   const cls = posted ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20" : none ? "bg-transparent text-slate-300 ring-slate-200" : "bg-slate-50 text-slate-500 ring-slate-900/10";
@@ -51,7 +52,7 @@ function PlatformChip({ label, status, href }: { label: string; status: string; 
     </>
   );
   const common = `inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs font-medium ring-1 ring-inset ${cls}`;
-  const title = `${label === "IG" ? "Instagram" : "Facebook"}: ${TODAY_LABEL[status] ?? "Not checked yet"}`;
+  const title = `${label === "IG" ? "Instagram" : "Facebook"}: ${TODAY_LABEL[status] ?? "Not checked yet"}${connected ? " · Page connected" : ""}`;
   return href ? (
     <a href={href} target="_blank" rel="noopener noreferrer" title={title} className={`${common} hover:ring-slate-900/30`}>
       {body}
@@ -136,7 +137,8 @@ export function AlcBoard({
             <X className="size-3.5" aria-hidden />
           </button>
         )}
-        <label className="relative ml-auto w-full sm:w-64">
+        <CopyConnectLink />
+        <label className="relative w-full sm:w-64">
           <span className="sr-only">Search ALCs</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code" className="input rounded-xl pl-9" />
@@ -185,7 +187,7 @@ export function AlcBoard({
                 <td className="px-4 py-3">
                   <span className="flex gap-1.5">
                     <PlatformChip label="IG" status={a.instagramToday} href={a.instagramUrl} />
-                    <PlatformChip label="FB" status={a.facebookToday} href={a.facebookUrl} />
+                    <PlatformChip label="FB" status={a.facebookToday} href={a.facebookUrl} connected={a.facebookConnected} />
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right text-slate-600">{fmt(a.instagramPosts)}</td>
@@ -216,5 +218,30 @@ export function AlcBoard({
         </table>
       </div>
     </section>
+  );
+}
+
+/** Copies the public "Connect Facebook Page" link for DCUs to send to their centres. */
+function CopyConnectLink() {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    const link = `${window.location.origin}/connect`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt("Copy this link", link);
+    }
+  }
+  return (
+    <button
+      onClick={copy}
+      title="Send this link to centres so they can connect their Facebook Page"
+      className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-50 px-3 text-sm font-medium text-brand-700 hover:bg-brand-100"
+    >
+      {copied ? <Check className="size-4" aria-hidden /> : <Link2 className="size-4" aria-hidden />}
+      {copied ? "Link copied" : "Copy Facebook connect link"}
+    </button>
   );
 }

@@ -88,6 +88,19 @@ describe("Facebook Graph sync", () => {
     expect(doc?.facebookSync).toMatchObject({ status: "ERROR", error: WAITING_FOR_PPCA });
   });
 
+  it("treats 'missing permissions' as waiting for approval, and an unknown Page as not found", async () => {
+    const waiting = await makeAlc("3007", "https://www.facebook.com/somepage");
+    const gone = await makeAlc("3008", "https://www.facebook.com/deletedpage");
+    const api = fakeGraph({
+      "me/accounts": { body: { data: [] } },
+      somepage: { status: 400, body: { error: { code: 100, message: "Unsupported get request. Object with ID 'somepage' does not exist, cannot be loaded due to missing permissions, or does not support this operation." } } },
+      deletedpage: { status: 400, body: { error: { code: 803, message: "(#803) Some of the aliases you requested do not exist: deletedpage" } } },
+    });
+    await runFacebookGraphSync({ config: cfg, fetchImpl: api.impl, minIntervalMinutes: 0 });
+    expect((await ALC.findById(waiting._id).lean())?.facebookSync).toMatchObject({ status: "ERROR", error: WAITING_FOR_PPCA });
+    expect((await ALC.findById(gone._id).lean())?.facebookSync?.status).toBe("NO_DATA");
+  });
+
   it("flags share links for the DCU and stops on rate limits", async () => {
     const share = await makeAlc("3003", "https://www.facebook.com/share/1AQeswuVaW/");
     await makeAlc("3004", "https://www.facebook.com/pageone");

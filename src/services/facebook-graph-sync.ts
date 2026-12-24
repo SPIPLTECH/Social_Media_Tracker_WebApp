@@ -4,6 +4,7 @@ import { ALC } from "@/models/ALC";
 import { SocialPost } from "@/models/SocialPost";
 import { istDay } from "@/lib/dates";
 import { usagePercent, type AppUsage } from "@/lib/meta";
+import { decryptSecret } from "@/lib/secret-box";
 
 /**
  * Facebook Pages through Meta's official Graph API (no scraping).
@@ -163,16 +164,30 @@ export async function runFacebookGraphSync(opts: FacebookGraphSyncOptions = {}) 
         { "facebookSync.lastCheckedAt": { $lt: pendingCutoff }, _id: { $nin: postedToday } },
       ],
     },
-    { "facebook.url": 1, "facebook.resolvedUrl": 1 },
+    // tokenEnc is select:false; naming it in the projection includes it here only.
+    { "facebook.url": 1, "facebook.resolvedUrl": 1, "facebookConnection.pageId": 1, "facebookConnection.status": 1, "facebookConnection.tokenEnc": 1 },
   )
     .sort({ "facebookSync.lastCheckedAt": 1, _id: 1 })
     .lean();
+
+  // Pages the centre connected itself ("Connect Facebook Page"): read with that Page's own token.
+  const connectedTokens = new Map<string, string>();
+  for (const a of alcs) {
+    const c = a.facebookConnection;
+    if (c?.status !== "CONNECTED" || !c.pageId || !c.tokenEnc) continue;
+    try {
+      connectedTokens.set(c.pageId, decryptSecret(c.tokenEnc));
+    } catch {
+      // unreadable (e.g. AUTH_SECRET changed): treat as not connected
+    }
+  }
 
   // Group ALCs that share a Page; links we cannot turn into a Page are marked for the DCU to fix.
   const groups = new Map<string, Types.ObjectId[]>();
   const unresolved: Types.ObjectId[] = [];
   for (const a of alcs) {
-    let ref = pageRef(a.facebook?.resolvedUrl || a.facebook?.url);
+    const connectedId = a.facebookConnection?.pageId && connectedTokens.has(a.facebookConnection.pageId) ? a.facebookConnection.pageId : null;
+    let ref = connectedId ?? pageRef(a.facebook?.resolvedUrl || a.facebook?.url);
     // Share links are resolved once to the Page they point at and remembered.
     if (!ref && !a.facebook?.resolvedUrl && a.facebook?.url) {
       const resolved = await resolveShareLink(a.facebook.url, fetchImpl);
@@ -208,7 +223,8 @@ export async function runFacebookGraphSync(opts: FacebookGraphSyncOptions = {}) 
       stats.stopReason = "Time budget reached; continuing next run";
       break;
     }
-    const token = pageTokens.get(ref) ?? cfg.token;
+    const connectedToken = connectedTokens.get(ref);
+    const token = connectedToken ?? pageTokens.get(ref) ?? cfg.token;
     let res = await graphGet<{ data?: GraphPost[] }>(cfg, `${encodeURIComponent(ref)}/posts?fields=${COUNT_FIELDS}&limit=5`, token, fetchImpl);
     // Counts need extra access on Pages we manage without pages_read_user_content: retry with basic fields.
     if (!res.ok && res.error.code === 10 && /pages_read_user_content/.test(res.error.message ?? "")) {
@@ -224,8 +240,26 @@ export async function runFacebookGraphSync(opts: FacebookGraphSyncOptions = {}) 
         stats.stopReason = "Meta rate limit reached; continuing next run";
         break;
       }
-      const ppca = e.code === 10 || /Page Public Content Access/i.test(e.message ?? "");
-      const missing = e.code === 100 || e.code === 803;
+      // Without PPCA Meta also answers "does not exist, cannot be loaded due to missing permissions" (#100).
+      // A connected Page's token stopped working (password change, access removed): ask to reconnect.
+      if (connectedToken && e.code === 190) {
+        await ALC.updateMany(
+          { _id: { $in: alcIds } },
+          {
+            $set: {
+              "facebookConnection.status": "EXPIRED",
+              "facebookConnection.error": "Facebook access expired - reconnect the Page",
+              "facebookSync.status": "ERROR",
+              "facebookSync.lastCheckedAt": now,
+              "facebookSync.error": "Facebook connection expired - reconnect the Page at /connect",
+            },
+          },
+        );
+        if (pauseMs) await new Promise((r) => setTimeout(r, pauseMs));
+        continue;
+      }
+      const ppca = e.code === 10 || /Page Public Content Access|missing permissions/i.test(e.message ?? "");
+      const missing = !ppca && (e.code === 100 || e.code === 803);
       if (ppca) stats.waitingForApproval++;
       else if (missing) stats.notFound++;
       await ALC.updateMany(

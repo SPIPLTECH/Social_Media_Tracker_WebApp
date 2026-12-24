@@ -6,7 +6,7 @@ import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session";
  * Route handlers and the admin layout still re-validate the admin against MongoDB.
  */
 // The cron endpoint authenticates with CRON_SECRET instead of a session.
-const PUBLIC_PATHS = ["/", "/about", "/login", "/privacy", "/terms", "/data-deletion", "/api/auth/login", "/api/auth/logout", "/api/cron/instagram-sync"];
+const PUBLIC_PATHS = ["/", "/about", "/login", "/privacy", "/terms", "/data-deletion", "/connect", "/api/facebook/connect", "/api/facebook/callback", "/api/auth/login", "/api/auth/logout", "/api/cron/instagram-sync"];
 
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

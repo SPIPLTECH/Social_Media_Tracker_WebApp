@@ -5,6 +5,7 @@ import { ManualCheck } from "@/models/ManualCheck";
 import { addDays, dayRange, istDay } from "@/lib/dates";
 import { CAMPAIGN_DISTRICTS } from "@/lib/districts";
 import { getDailyTracking } from "./tracking";
+import { WAITING_FOR_PPCA } from "./facebook-graph-sync";
 
 /**
  * Aggregates for the overview, district and ALC pages. Only measured data is used:
@@ -141,12 +142,15 @@ export async function districtOverview(scope: Record<string, unknown>, days: num
 type TrackingRow = Awaited<ReturnType<typeof getDailyTracking>>["allItems"][number];
 
 /** What stops an ALC from being tracked automatically, in words a DCU can act on. */
-export function trackingIssues(r: TrackingRow): string[] {
+export function trackingIssues(r: TrackingRow, facebookConnection: string | null = null): string[] {
   const issues: string[] = [];
+  const fbError = r.facebook.sync.error ?? "";
   if (!r.instagram.handle) issues.push("Instagram link missing or wrong");
   else if (r.instagram.sync.status === "NOT_PROFESSIONAL") issues.push("Instagram is a personal account - switch to Professional (free)");
   if (r.facebook.linkStatus === "MISSING" || r.facebook.linkStatus === "INVALID") issues.push("Facebook link missing or wrong");
-  else if (r.facebook.linkStatus === "NEEDS_REVIEW") issues.push("Facebook share link - replace with the page link");
+  else if (/Not a Facebook Page link/.test(fbError)) issues.push("Facebook link is a post/reel link - add the Page link");
+  if (facebookConnection === "EXPIRED") issues.push("Facebook connection expired - ask the centre to reconnect at /connect");
+  else if (facebookConnection !== "CONNECTED" && fbError === WAITING_FOR_PPCA) issues.push("Facebook not connected - send the centre the /connect link");
   if (r.facebook.sync.status === "NO_DATA") issues.push("Facebook page not visible (private or removed)");
   return issues;
 }
@@ -158,9 +162,16 @@ export async function alcPerformance(scope: Record<string, unknown>, days: numbe
     tracking.allItems.map((r) => new Types.ObjectId(r._id)),
     days,
   );
+  const connections = new Map(
+    (await ALC.find({ _id: { $in: tracking.allItems.map((r) => new Types.ObjectId(r._id)) } }, { "facebookConnection.status": 1 }).lean()).map((a) => [
+      String(a._id),
+      a.facebookConnection?.status ?? null,
+    ]),
+  );
   const items = tracking.allItems
     .map((r) => {
       const t = totals.get(r._id) ?? emptyAlcTotals();
+      const facebookConnection = connections.get(r._id) ?? null;
       return {
         _id: r._id,
         alcCode: r.alcCode,
@@ -168,7 +179,8 @@ export async function alcPerformance(scope: Record<string, unknown>, days: numbe
         district: r.district,
         instagramUrl: r.instagram.profileUrl,
         facebookUrl: r.facebook.profileUrl,
-        issues: trackingIssues(r),
+        issues: trackingIssues(r, facebookConnection),
+        facebookConnected: facebookConnection === "CONNECTED",
         todayStatus: r.status,
         instagramToday: r.instagram.status,
         facebookToday: r.facebook.status,

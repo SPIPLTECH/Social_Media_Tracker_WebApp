@@ -70,6 +70,22 @@ const PublicSyncSchema = new Schema(
   { _id: false },
 );
 
+/**
+ * Facebook Page connected by the centre itself through "Connect Facebook Page" (Facebook Login).
+ * The Page access token is stored encrypted and never selected by default.
+ */
+const FacebookConnectionSchema = new Schema(
+  {
+    pageId: { type: String, default: null },
+    pageName: { type: String, default: null },
+    tokenEnc: { type: String, default: null, select: false },
+    status: { type: String, enum: ["CONNECTED", "EXPIRED", null], default: null },
+    connectedAt: { type: Date, default: null },
+    error: { type: String, default: null },
+  },
+  { _id: false },
+);
+
 const ALCSchema = new Schema(
   {
     originalExcelId: { type: String, default: null, trim: true },
@@ -91,6 +107,7 @@ const ALCSchema = new Schema(
     instagramPublicSync: { type: PublicSyncSchema, default: () => ({}) },
     /** Facebook via public-data provider (Meta's API gives no access to other people's Facebook). */
     facebookSync: { type: PublicSyncSchema, default: () => ({}) },
+    facebookConnection: { type: FacebookConnectionSchema, default: () => ({}) },
     /** SHA-256 hash of the member submission token (Phase 3). The token itself is never stored. */
     submissionTokenHash: { type: String, default: null, select: false },
     submissionTokenCreatedAt: { type: Date, default: null },
