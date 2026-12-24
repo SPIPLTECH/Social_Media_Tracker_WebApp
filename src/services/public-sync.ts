@@ -162,7 +162,8 @@ interface Target {
 async function buildTargets(platform: Platform, scope: Record<string, unknown>, mode: SyncMode = "FULL", forced = true): Promise<Target[]> {
   const map = new Map<string, Target>();
   const field = platform === "INSTAGRAM" ? "instagramPublicSync" : "facebookSync";
-  const recheckBefore = new Date(Date.now() - (forced ? NO_DATA_RECHECK_HOURS : FULL_REFRESH_DAYS * 24) * 3600_000);
+  // Hidden/empty profiles are re-checked once a day, so a new Page's first post shows up the same day.
+  const recheckBefore = new Date(Date.now() - NO_DATA_RECHECK_HOURS * 3600_000);
   const fullBefore = new Date(Date.now() - FULL_REFRESH_DAYS * 24 * 3600_000);
   const modeFilter =
     mode === "RECENT"
