@@ -138,6 +138,28 @@ describe("Instagram sync", () => {
     expect(meta.calls).toEqual(["pro_acc"]);
   });
 
+  it("re-checks accounts that have not posted today sooner than those that already posted", async () => {
+    const env = { a: process.env.INSTAGRAM_RECHECK_MINUTES, b: process.env.INSTAGRAM_PENDING_RECHECK_MINUTES };
+    process.env.INSTAGRAM_RECHECK_MINUTES = "120";
+    process.env.INSTAGRAM_PENDING_RECHECK_MINUTES = "45";
+    try {
+      const posted = await makeAlc("2201", "posted_acc");
+      await makeAlc("2202", "waiting_acc");
+      const hourAgo = new Date(Date.now() - 60 * 60_000);
+      await ALC.updateMany({ alcCode: { $in: ["2201", "2202"] } }, { $set: { "instagramSync.status": "OK", "instagramSync.lastCheckedAt": hourAgo } });
+      const now = new Date();
+      await SocialPost.create({ platform: "INSTAGRAM", alcId: posted._id, externalId: "m-today", accountHandle: "posted_acc", publishedAt: now, publishedDate: istDay(now), firstSeenAt: now, lastSeenAt: now });
+      const meta = fakeMeta({ posted_acc: discovery("posted_acc", []), waiting_acc: discovery("waiting_acc", []) });
+      await runInstagramSync({ trigger: "CRON", config: cfg, fetchImpl: meta.impl });
+      expect(meta.calls).toEqual(["waiting_acc"]);
+    } finally {
+      if (env.a === undefined) delete process.env.INSTAGRAM_RECHECK_MINUTES;
+      else process.env.INSTAGRAM_RECHECK_MINUTES = env.a;
+      if (env.b === undefined) delete process.env.INSTAGRAM_PENDING_RECHECK_MINUTES;
+      else process.env.INSTAGRAM_PENDING_RECHECK_MINUTES = env.b;
+    }
+  });
+
   it("stops on rate limits without marking accounts as checked", async () => {
     await makeAlc("3001", "alpha");
     await makeAlc("3002", "beta");

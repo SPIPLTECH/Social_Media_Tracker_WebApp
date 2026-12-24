@@ -13,6 +13,8 @@
  * Everything is idempotent, so restarting the worker (or running it twice) is safe.
  */
 import "dotenv/config";
+import { readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { connectDB } from "../src/lib/db";
 import { getMetaConfig } from "../src/lib/meta";
 import { runInstagramSync } from "../src/services/instagram-sync";
@@ -24,6 +26,27 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const stamp = () => new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
 
 let metaBlockedUntil = 0;
+
+/** Newest modification time of the app code and settings, so the worker can pick up changes by itself. */
+function codeVersion(): number {
+  const root = join(__dirname, "..");
+  let newest = 0;
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      const st = statSync(p);
+      if (st.isDirectory()) walk(p);
+      else if (/\.(ts|tsx)$/.test(name)) newest = Math.max(newest, st.mtimeMs);
+    }
+  };
+  for (const d of ["src", "scripts"]) walk(join(root, d));
+  try {
+    newest = Math.max(newest, statSync(join(root, ".env")).mtimeMs);
+  } catch {
+    // no .env file (settings come from the environment)
+  }
+  return newest;
+}
 
 async function tick() {
   const parts: string[] = [];
@@ -51,7 +74,13 @@ async function tick() {
 async function main() {
   await connectDB();
   console.log(`[${stamp()}] Worker started - checking every ${INTERVAL_MS / 60_000} min. Leave this window running.`);
+  const startedVersion = codeVersion();
   for (;;) {
+    // Code or .env changed: exit so the scheduled task restarts the worker with the new version.
+    if (codeVersion() > startedVersion) {
+      console.log(`[${stamp()}] Code or settings changed - restarting to load them.`);
+      process.exit(75);
+    }
     try {
       await tick();
     } catch (err) {

@@ -7,3 +7,5 @@ $env:TEMP = "D:\.tmp-alc"
 $env:TMP = "D:\.tmp-alc"
 Set-Location -LiteralPath $ProjectDir
 & npm.cmd run worker 2>&1 | ForEach-Object { "$_" } | Out-File -Append -Encoding utf8 -FilePath $LogFile
+# Non-zero exit (e.g. the worker restarting itself after a code change) makes Task Scheduler start it again.
+exit $LASTEXITCODE

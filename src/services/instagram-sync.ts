@@ -42,9 +42,14 @@ export async function runInstagramSync(opts: SyncOptions) {
   const concurrency = opts.concurrency ?? 2;
   const pauseMs = opts.pauseMs ?? (process.env.NODE_ENV === "test" ? 0 : 1500);
   const usageCeiling = opts.usageCeiling ?? 85;
-  // Each account is re-checked at most every INSTAGRAM_RECHECK_MINUTES, spreading Meta calls across the day.
-  const recheckMinutes = opts.minIntervalMinutes ?? (Number(process.env.INSTAGRAM_RECHECK_MINUTES) || 50);
+  // Adaptive schedule: accounts that have not posted today are re-checked every INSTAGRAM_PENDING_RECHECK_MINUTES
+  // (45) so a new post shows up quickly; accounts that already posted only every INSTAGRAM_RECHECK_MINUTES (120)
+  // to refresh counts. An explicit minIntervalMinutes (manual/forced runs, tests) applies to every account.
+  const recheckMinutes = opts.minIntervalMinutes ?? (Number(process.env.INSTAGRAM_RECHECK_MINUTES) || 120);
+  const pendingMinutes = opts.minIntervalMinutes ?? Math.min(recheckMinutes, Number(process.env.INSTAGRAM_PENDING_RECHECK_MINUTES) || 45);
   const cutoff = new Date(Date.now() - recheckMinutes * 60_000);
+  const pendingCutoff = new Date(Date.now() - pendingMinutes * 60_000);
+  const postedToday = await SocialPost.distinct("alcId", { platform: "INSTAGRAM", publishedDate: istDay() });
   // Personal (non-professional) accounts cannot be read by Meta; re-checking them once a day is enough
   // (a forced run, interval 0, re-checks everything).
   const personalCutoff = new Date(Date.now() - (recheckMinutes > 0 ? 20 * 3600_000 : 0));
@@ -60,7 +65,12 @@ export async function runInstagramSync(opts: SyncOptions) {
       ...scope,
       isActive: true,
       "instagram.handle": { $type: "string" },
-      $or: [{ "instagramSync.lastCheckedAt": null }, { "instagramSync.lastCheckedAt": { $exists: false } }, { "instagramSync.lastCheckedAt": { $lt: cutoff } }],
+      $or: [
+        { "instagramSync.lastCheckedAt": null },
+        { "instagramSync.lastCheckedAt": { $exists: false } },
+        { "instagramSync.lastCheckedAt": { $lt: cutoff } },
+        { "instagramSync.lastCheckedAt": { $lt: pendingCutoff }, _id: { $nin: postedToday } },
+      ],
       $nor: [{ "instagramSync.status": "NOT_PROFESSIONAL", "instagramSync.lastCheckedAt": { $gt: personalCutoff } }],
     },
     { "instagram.handle": 1, "instagramSync.lastCheckedAt": 1 },

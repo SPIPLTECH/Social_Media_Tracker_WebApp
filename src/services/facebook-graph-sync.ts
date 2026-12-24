@@ -143,15 +143,25 @@ export async function runFacebookGraphSync(opts: FacebookGraphSyncOptions = {}) 
   const timeBudget = opts.timeBudgetMs ?? 45_000;
   const pauseMs = opts.pauseMs ?? (process.env.NODE_ENV === "test" ? 0 : 1200);
   const usageCeiling = opts.usageCeiling ?? 85;
-  const recheck = opts.minIntervalMinutes ?? (Number(process.env.FACEBOOK_RECHECK_MINUTES) || 120);
+  // Adaptive: Pages without a post today every FACEBOOK_PENDING_RECHECK_MINUTES (60), others every
+  // FACEBOOK_RECHECK_MINUTES (180). An explicit minIntervalMinutes applies to every Page.
+  const recheck = opts.minIntervalMinutes ?? (Number(process.env.FACEBOOK_RECHECK_MINUTES) || 180);
+  const pending = opts.minIntervalMinutes ?? Math.min(recheck, Number(process.env.FACEBOOK_PENDING_RECHECK_MINUTES) || 60);
   const cutoff = new Date(Date.now() - recheck * 60_000);
+  const pendingCutoff = new Date(Date.now() - pending * 60_000);
+  const postedToday = await SocialPost.distinct("alcId", { platform: "FACEBOOK", publishedDate: istDay() });
 
   const alcs = await ALC.find(
     {
       ...(opts.scope ?? {}),
       isActive: true,
       "facebook.url": { $type: "string" },
-      $or: [{ "facebookSync.lastCheckedAt": null }, { "facebookSync.lastCheckedAt": { $exists: false } }, { "facebookSync.lastCheckedAt": { $lt: cutoff } }],
+      $or: [
+        { "facebookSync.lastCheckedAt": null },
+        { "facebookSync.lastCheckedAt": { $exists: false } },
+        { "facebookSync.lastCheckedAt": { $lt: cutoff } },
+        { "facebookSync.lastCheckedAt": { $lt: pendingCutoff }, _id: { $nin: postedToday } },
+      ],
     },
     { "facebook.url": 1, "facebook.resolvedUrl": 1 },
   )
