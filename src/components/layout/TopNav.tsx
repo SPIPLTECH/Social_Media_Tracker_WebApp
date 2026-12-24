@@ -82,6 +82,17 @@ export function AppFrame({ user, children }: { user: NavUser | null; children: R
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-3 py-5 sm:px-6">{children}</main>
+        <footer className="mx-auto flex max-w-6xl flex-wrap justify-center gap-x-5 gap-y-1 px-4 pb-6 text-xs text-slate-500">
+          <Link href="/privacy" className="hover:text-brand-700">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="hover:text-brand-700">
+            Terms of Service
+          </Link>
+          <Link href="/data-deletion" className="hover:text-brand-700">
+            Data Deletion
+          </Link>
+        </footer>
       </div>
     );
   }
