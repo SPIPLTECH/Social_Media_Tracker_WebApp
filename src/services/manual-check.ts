@@ -1,3 +1,4 @@
+import { invalidateCache } from "@/lib/memo-cache";
 import { Types } from "mongoose";
 import { z } from "zod";
 import { ApiError } from "@/lib/api";
@@ -72,6 +73,7 @@ async function findScopedAlc(alcId: string, scope: Record<string, unknown>) {
 }
 
 export async function recordManualCheck(input: z.infer<typeof manualCheckSchema>, actor: AuditActor, scope: Record<string, unknown>, request: Request) {
+  invalidateCache();
   assertDateAllowed(input.date);
   const alc = await findScopedAlc(input.alcId, scope);
   const postUrl = input.postUrl && !/^https?:\/\//i.test(input.postUrl) ? `https://${input.postUrl}` : input.postUrl;
@@ -104,6 +106,7 @@ export async function recordManualCheck(input: z.infer<typeof manualCheckSchema>
 }
 
 export async function clearManualCheck(input: z.infer<typeof clearCheckSchema>, actor: AuditActor, scope: Record<string, unknown>, request: Request) {
+  invalidateCache();
   assertDateAllowed(input.date);
   const alc = await findScopedAlc(input.alcId, scope);
   const removed = await ManualCheck.findOneAndDelete({ alcId: new Types.ObjectId(input.alcId), platform: input.platform, date: input.date }).lean();

@@ -38,6 +38,7 @@ const SocialPostSchema = new Schema(
 SocialPostSchema.index({ platform: 1, alcId: 1, externalId: 1 }, { unique: true });
 SocialPostSchema.index({ publishedDate: 1, platform: 1, alcId: 1 });
 SocialPostSchema.index({ alcId: 1, publishedAt: -1 });
+SocialPostSchema.index({ alcId: 1, publishedDate: 1 });
 
 export type SocialPostDoc = InferSchemaType<typeof SocialPostSchema> & { _id: mongoose.Types.ObjectId };
 export const SocialPost: Model<SocialPostDoc> =

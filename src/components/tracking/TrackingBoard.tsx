@@ -9,7 +9,7 @@ import { addDays, formatDay } from "@/lib/dates";
 import { Button, Card, EmptyState, ErrorState, PageHeader, Pagination, Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
 
-export type DayStatus = "POSTED" | "NO_POST_YET" | "NOT_POSTED" | "NOT_TRACKABLE" | "NOT_CHECKED" | "UNAVAILABLE" | "NO_ACCOUNT" | "FUTURE";
+export type DayStatus = "POSTED" | "NO_POST_YET" | "NOT_POSTED" | "NOT_TRACKABLE" | "NOT_CONNECTED" | "NOT_CHECKED" | "UNAVAILABLE" | "NO_ACCOUNT" | "FUTURE";
 type RowStatus = "POSTED" | "NOT_POSTED" | "TO_CHECK" | "NO_DATA";
 export type Platform = "INSTAGRAM" | "FACEBOOK" | "YOUTUBE";
 
@@ -64,6 +64,7 @@ const STATUS: Record<DayStatus, { label: string; cls: string; dot: string }> = {
   NO_POST_YET: { label: "No post yet", cls: "bg-red-50 text-red-700 ring-red-600/20", dot: "bg-red-300" },
   NOT_POSTED: { label: "Not posted", cls: "bg-red-50 text-red-700 ring-red-600/20", dot: "bg-red-500" },
   NOT_TRACKABLE: { label: "Can't see profile", cls: "bg-amber-50 text-amber-800 ring-amber-600/25", dot: "bg-amber-300" },
+  NOT_CONNECTED: { label: "Not connected", cls: "bg-violet-50 text-violet-800 ring-violet-600/20", dot: "bg-violet-300" },
   NOT_CHECKED: { label: "Not checked", cls: "bg-amber-50 text-amber-800 ring-amber-600/25", dot: "bg-slate-200" },
   UNAVAILABLE: { label: "Profile unavailable", cls: "bg-slate-100 text-slate-600 ring-slate-500/20", dot: "bg-slate-400" },
   NO_ACCOUNT: { label: "No account", cls: "bg-slate-50 text-slate-500 ring-slate-300", dot: "bg-white ring-1 ring-slate-300" },

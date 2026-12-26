@@ -1,8 +1,10 @@
 # Calls the app's sync endpoint every 15 minutes from 07:00 to 23:00 IST (GitHub cron is UTC).
-# Each call checks a small batch of Instagram accounts (Meta, free), collects finished Apify runs
-# and starts the Facebook checks at the APIFY_RUN_AT_HOURS slots - so the dashboard is complete by 6 PM.
+# Each call checks a batch of Instagram accounts (Meta), Facebook Pages (Meta) and YouTube channels
+# (YouTube Data API), so the dashboard stays up to date through the day.
 #
-# Repository secrets needed: APP_URL (e.g. https://your-app.vercel.app) and CRON_SECRET (same as the app's).
+# Repository secrets needed (Settings -> Secrets and variables -> Actions):
+#   APP_URL      e.g. https://socialmediatrackerwebapp.vercel.app   (no trailing slash)
+#   CRON_SECRET  the same value as CRON_SECRET in Vercel
 name: Scheduled sync
 
 on:
@@ -10,14 +12,45 @@ on:
     - cron: "*/15 1-17 * * *"
   workflow_dispatch:
 
+concurrency:
+  group: scheduled-sync
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - name: Call the sync endpoint
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/instagram-sync" -o /dev/null -w "HTTP %{http_code}\n"
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::error::Repository secrets APP_URL and/or CRON_SECRET are missing (Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+          url="${APP_URL%/}/api/cron/instagram-sync"
+          # Retry transient failures (cold start, network, 5xx) with a short back-off.
+          for attempt in 1 2 3; do
+            code=$(curl -sS --max-time 90 -o body.json -w "%{http_code}" -H "Authorization: Bearer $CRON_SECRET" "$url" || echo "000")
+            echo "Attempt $attempt: HTTP $code"
+            if [ "$code" = "200" ]; then
+              # Short summary without secrets: which settings are missing and what ran.
+              head -c 600 body.json; echo
+              exit 0
+            fi
+            if [ "$code" = "401" ]; then
+              echo "::error::401 Unauthorized - CRON_SECRET in GitHub does not match CRON_SECRET in Vercel."
+              exit 1
+            fi
+            if [ "$code" = "503" ]; then
+              echo "::error::503 - CRON_SECRET is not set in Vercel (or the app is not configured)."
+              head -c 300 body.json; echo
+              exit 1
+            fi
+            sleep $((attempt * 15))
+          done
+          echo "::error::Sync endpoint did not answer with 200 after 3 attempts."
+          head -c 300 body.json 2>/dev/null; echo
+          exit 1

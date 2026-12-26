@@ -1,3 +1,4 @@
+import { invalidateCache } from "@/lib/memo-cache";
 import { Types } from "mongoose";
 import { ALC } from "@/models/ALC";
 import { encryptSecret } from "@/lib/secret-box";
@@ -108,6 +109,7 @@ export type ConnectResult =
 
 /** Finish the OAuth flow for one ALC: store the matching Page's token (encrypted). */
 export async function connectAlcPage(alcId: string, code: string, cfg: ConnectConfig, fetchImpl: typeof fetch = fetch): Promise<ConnectResult> {
+  invalidateCache();
   const alc = await ALC.findById(alcId, { alcCode: 1, "facebook.url": 1, "facebook.resolvedUrl": 1 }).lean();
   if (!alc) return { ok: false, reason: "ALC_NOT_FOUND" };
   const pages = await pagesFromCode(cfg, code, fetchImpl);

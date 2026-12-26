@@ -151,6 +151,9 @@ export async function runFacebookGraphSync(opts: FacebookGraphSyncOptions = {}) 
   const cutoff = new Date(Date.now() - recheck * 60_000);
   const pendingCutoff = new Date(Date.now() - pending * 60_000);
   const postedToday = await SocialPost.distinct("alcId", { platform: "FACEBOOK", publishedDate: istDay() });
+  // Pages we cannot read yet (waiting for Meta approval, or not a Page link) answer the same way every time:
+  // re-check them only every 12 hours so Meta calls and time go to Pages we can read.
+  const accessCutoff = new Date(Date.now() - (opts.minIntervalMinutes === 0 ? 0 : 12 * 3600_000));
 
   const alcs = await ALC.find(
     {
@@ -162,6 +165,14 @@ export async function runFacebookGraphSync(opts: FacebookGraphSyncOptions = {}) 
         { "facebookSync.lastCheckedAt": { $exists: false } },
         { "facebookSync.lastCheckedAt": { $lt: cutoff } },
         { "facebookSync.lastCheckedAt": { $lt: pendingCutoff }, _id: { $nin: postedToday } },
+      ],
+      $nor: [
+        {
+          "facebookSync.status": "ERROR",
+          "facebookSync.error": { $in: [WAITING_FOR_PPCA, "Not a Facebook Page link (share/post link) - add the Page link"] },
+          "facebookSync.lastCheckedAt": { $gt: accessCutoff },
+          "facebookConnection.status": { $ne: "CONNECTED" },
+        },
       ],
     },
     // tokenEnc is select:false; naming it in the projection includes it here only.

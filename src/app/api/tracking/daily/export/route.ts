@@ -13,12 +13,13 @@ const LABEL: Record<DayStatus, string> = {
   NO_POST_YET: "No post yet",
   NOT_POSTED: "Not posted",
   NOT_TRACKABLE: "Can't see profile (private / not found)",
+  NOT_CONNECTED: "Facebook Page not connected",
   NOT_CHECKED: "Not checked",
   UNAVAILABLE: "Profile unavailable",
   NO_ACCOUNT: "No account",
   FUTURE: "-",
 };
-const SHORT: Record<DayStatus, string> = { POSTED: "Y", NO_POST_YET: "N", NOT_POSTED: "N", NOT_TRACKABLE: "?", NOT_CHECKED: "?", UNAVAILABLE: "U", NO_ACCOUNT: "-", FUTURE: "" };
+const SHORT: Record<DayStatus, string> = { POSTED: "Y", NO_POST_YET: "N", NOT_POSTED: "N", NOT_TRACKABLE: "?", NOT_CONNECTED: "?", NOT_CHECKED: "?", UNAVAILABLE: "U", NO_ACCOUNT: "-", FUTURE: "" };
 const ROW: Record<RowStatus, string> = { POSTED: "Posted", NOT_POSTED: "Not posted", TO_CHECK: "To check", NO_DATA: "-" };
 
 export const GET = handle(async (req) => {

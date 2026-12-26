@@ -89,3 +89,16 @@ describe("platform merge rules", () => {
     expect(rowStatus("NOT_POSTED", "UNAVAILABLE")).toBe("NOT_POSTED");
   });
 });
+
+describe("Facebook Pages we cannot read yet", () => {
+  const today = istDay();
+  it("shows 'not connected' (not 'not checked') while waiting for access, and asks for a check", () => {
+    const waiting = { status: "ERROR", lastSuccessAt: null, error: "Waiting for Meta approval (Page Public Content Access)" };
+    expect(dayStatus(today, today, 0, waiting)).toBe("NOT_CONNECTED");
+    expect(dayStatus(today, today, 1, waiting)).toBe("POSTED");
+    expect(dayStatus(today, today, 0, { status: "ERROR", error: "Not a Facebook Page link (share/post link) - add the Page link" })).toBe("NOT_CONNECTED");
+    // A temporary API failure is still "not checked".
+    expect(dayStatus(today, today, 0, { status: "ERROR", error: "Meta API error" })).toBe("NOT_CHECKED");
+    expect(rowStatus("NO_POST_YET", "NOT_CONNECTED")).toBe("TO_CHECK");
+  });
+});

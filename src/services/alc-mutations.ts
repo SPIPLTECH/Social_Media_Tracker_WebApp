@@ -1,3 +1,4 @@
+import { invalidateCache } from "@/lib/memo-cache";
 import { Types } from "mongoose";
 import { z } from "zod";
 import { ALC } from "@/models/ALC";
@@ -15,6 +16,7 @@ type UpdateInput = z.infer<typeof updateAlcSchema>;
 const oid = (id: string) => new Types.ObjectId(id);
 
 export async function createAlc(input: CreateInput, actor: AuditActor, request: Request) {
+  invalidateCache();
   const links = [
     normalizeFacebookLink(input.facebookUrl),
     normalizeInstagramLink(input.instagramUrl),
@@ -43,6 +45,7 @@ export async function createAlc(input: CreateInput, actor: AuditActor, request: 
 
 /** `scope` limits district admins to their own ALCs; they also cannot move an ALC to another district. */
 export async function updateAlc(id: string, input: UpdateInput, actor: AuditActor & { role?: string; assignedDistricts?: string[] }, request: Request, scope: Record<string, unknown> = {}) {
+  invalidateCache();
   const current = await ALC.findOne({ _id: id, ...scope });
   if (!current) throw new ApiError(404, "ALC not found", "NOT_FOUND");
   if (actor.role === "DISTRICT_ADMIN" && input.district !== undefined) {

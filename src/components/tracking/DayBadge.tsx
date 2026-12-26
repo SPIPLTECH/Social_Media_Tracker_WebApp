@@ -1,12 +1,13 @@
 import { Lozenge, type LozengeTone } from "@/components/ui/StatusBadge";
 
-export type DayStatusValue = "POSTED" | "NO_POST_YET" | "NOT_POSTED" | "NOT_TRACKABLE" | "NOT_CHECKED" | "UNAVAILABLE" | "NO_ACCOUNT" | "FUTURE";
+export type DayStatusValue = "POSTED" | "NO_POST_YET" | "NOT_POSTED" | "NOT_TRACKABLE" | "NOT_CONNECTED" | "NOT_CHECKED" | "UNAVAILABLE" | "NO_ACCOUNT" | "FUTURE";
 
 const CFG: Record<DayStatusValue, { label: string; tone: LozengeTone }> = {
   POSTED: { label: "Posted", tone: "success" },
   NOT_POSTED: { label: "Not posted", tone: "removed" },
   NO_POST_YET: { label: "Not yet", tone: "removed" },
   NOT_TRACKABLE: { label: "Can't see", tone: "moved" },
+  NOT_CONNECTED: { label: "Not connected", tone: "moved" },
   UNAVAILABLE: { label: "Unavailable", tone: "default" },
   NOT_CHECKED: { label: "No data", tone: "default" },
   NO_ACCOUNT: { label: "No account", tone: "default" },

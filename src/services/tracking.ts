@@ -11,12 +11,14 @@ import { escapeRegex } from "./alc-helpers";
  * NO_POST_YET   - Instagram today: checked successfully today, nothing found so far
  * NOT_POSTED    - a past day with a successful API check after it ended, or a DCU ticked "Not posted"
  * NOT_TRACKABLE - Instagram account the API cannot see (personal / unknown / no username) and no DCU check
+ * NOT_CONNECTED - Facebook Page we cannot read yet: not connected via /connect (and no Meta approval yet),
+ *                 or the link is not a Page link. The DCU/centre can fix it; never counted as "not posted".
  * NOT_CHECKED   - nobody has checked this platform for this day yet
  * UNAVAILABLE   - DCU reported the profile as private / not opening (never counted as "not posted")
  * NO_ACCOUNT    - admin confirmed the ALC has no account on this platform
  * FUTURE        - day has not started
  */
-export const DAY_STATUSES = ["POSTED", "NO_POST_YET", "NOT_POSTED", "NOT_TRACKABLE", "NOT_CHECKED", "UNAVAILABLE", "NO_ACCOUNT", "FUTURE"] as const;
+export const DAY_STATUSES = ["POSTED", "NO_POST_YET", "NOT_POSTED", "NOT_TRACKABLE", "NOT_CONNECTED", "NOT_CHECKED", "UNAVAILABLE", "NO_ACCOUNT", "FUTURE"] as const;
 export type DayStatus = (typeof DAY_STATUSES)[number];
 
 export type RowStatus = "POSTED" | "NOT_POSTED" | "TO_CHECK" | "NO_DATA";
@@ -24,12 +26,17 @@ export type RowStatus = "POSTED" | "NOT_POSTED" | "TO_CHECK" | "NO_DATA";
 export interface SyncState {
   status?: string | null;
   lastSuccessAt?: Date | string | null;
+  error?: string | null;
 }
+
+/** The Facebook sync could not read the Page because access is missing (not a temporary failure). */
+const NEEDS_CONNECTION = /Waiting for Meta approval|Not a Facebook Page link|reconnect the Page/i;
 
 /** Instagram status from the automatic API check alone. */
 export function dayStatus(day: string, today: string, postCount: number, sync: SyncState | null | undefined): DayStatus {
   if (day > today) return "FUTURE";
   if (postCount > 0) return "POSTED";
+  if (sync?.status === "ERROR" && sync.error && NEEDS_CONNECTION.test(sync.error)) return "NOT_CONNECTED";
   if (sync?.status === "NO_HANDLE" || sync?.status === "NOT_PROFESSIONAL" || sync?.status === "NO_DATA") return "NOT_TRACKABLE";
   const last = sync?.lastSuccessAt ? new Date(sync.lastSuccessAt) : null;
   if (!last || last < istDayStart(day)) return "NOT_CHECKED";
@@ -62,7 +69,7 @@ export function platformStatus(day: string, today: string, autoPosts: number, sy
   if (auto === "POSTED") return { status: "POSTED", source: "API" };
   if (manual) return { status: manual.status, source: "MANUAL" };
   if (noAccount(profile)) return { status: "NO_ACCOUNT", source: null };
-  return { status: auto, source: auto === "NOT_CHECKED" || auto === "NOT_TRACKABLE" ? null : "API" };
+  return { status: auto, source: auto === "NOT_CHECKED" || auto === "NOT_TRACKABLE" || auto === "NOT_CONNECTED" ? null : "API" };
 }
 
 export const instagramStatus = platformStatus;
@@ -86,7 +93,7 @@ export function effectiveInstagramSync(meta: SyncState | null | undefined, pub: 
   return meta ?? null;
 }
 
-const NEEDS_CHECK: DayStatus[] = ["NOT_CHECKED", "NOT_TRACKABLE"];
+const NEEDS_CHECK: DayStatus[] = ["NOT_CHECKED", "NOT_TRACKABLE", "NOT_CONNECTED"];
 const NEGATIVE: DayStatus[] = ["NOT_POSTED", "NO_POST_YET"];
 
 /** Overall row status: posted on any platform counts; Instagram/Facebook decide "not posted" / "to check". */
@@ -198,7 +205,8 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
     const ytSync = a.youtubeSync ?? null;
     const ytPosts = postsOnDate.get(`${id}|YOUTUBE`) ?? [];
     const ytManual = manual.get(`${id}|YOUTUBE|${query.date}`) ?? null;
-    const yt = platformStatus(query.date, today, ytPosts.length, ytSync, ytManual, a.youtube);
+    const ytProfile = a.youtube ?? { status: "MISSING" };
+    const yt = platformStatus(query.date, today, ytPosts.length, ytSync, ytManual, ytProfile);
     return {
       _id: id,
       alcCode: a.alcCode,
@@ -239,7 +247,7 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
           day: d,
           instagram: platformStatus(d, today, igN, igSync, manual.get(`${id}|INSTAGRAM|${d}`) ?? null, a.instagram).status,
           facebook: platformStatus(d, today, fbN, fbSync, manual.get(`${id}|FACEBOOK|${d}`) ?? null, a.facebook).status,
-          youtube: platformStatus(d, today, ytN, ytSync, manual.get(`${id}|YOUTUBE|${d}`) ?? null, a.youtube).status,
+          youtube: platformStatus(d, today, ytN, ytSync, manual.get(`${id}|YOUTUBE|${d}`) ?? null, a.youtube ?? { status: "MISSING" }).status,
           instagramPosts: igN,
           facebookPosts: fbN,
           youtubePosts: ytN,

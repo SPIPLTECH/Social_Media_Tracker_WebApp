@@ -1,3 +1,4 @@
+import { invalidateCache } from "@/lib/memo-cache";
 import { Types } from "mongoose";
 import { ALC } from "@/models/ALC";
 import { ImportBatch, type ImportRowOutcome } from "@/models/ImportBatch";
@@ -354,6 +355,7 @@ export async function analyzeImportFile(fileName: string, buffer: Buffer, mode: 
 
 /** Persist an analysed import. Every source row is recorded in the ImportBatch, imported or not. */
 export async function commitImport(analysis: ImportAnalysis, actor: AuditActor | null, request?: Request | null) {
+  invalidateCache();
   const batchId = new Types.ObjectId();
   const now = new Date();
   const actorId = actor ? new Types.ObjectId(String(actor._id)) : null;

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { alcScope, getCurrentAdmin } from "@/lib/auth/server";
 import { isValidDay, istDay } from "@/lib/dates";
 import { getDailyTracking } from "@/services/tracking";
+import { cacheKey, memo } from "@/lib/memo-cache";
 import { TrackingCalendar } from "@/components/tracking/TrackingCalendar";
 
 export const metadata: Metadata = { title: "Daily Tracking" };
@@ -17,9 +18,10 @@ export default async function DailyTrackingPage({ searchParams }: { searchParams
   const alc = sp.alc && /^[a-f0-9]{24}$/i.test(sp.alc) ? sp.alc : null;
 
   const scope = alcScope(admin);
+  const dayScope = alc ? { ...scope, _id: alc } : scope;
   const [day, all] = await Promise.all([
-    getDailyTracking({ date, page: 1, pageSize: 100000, windowDays: 1 }, alc ? { ...scope, _id: alc } : scope),
-    getDailyTracking({ date: today, page: 1, pageSize: 100000, windowDays: 1 }, scope),
+    memo(cacheKey("dailyTracking", date, dayScope), 60_000, () => getDailyTracking({ date, page: 1, pageSize: 100000, windowDays: 1 }, dayScope)),
+    memo(cacheKey("dailyTracking", today, scope), 60_000, () => getDailyTracking({ date: today, page: 1, pageSize: 100000, windowDays: 1 }, scope)),
   ]);
 
   const districtLabel = admin.role === "SUPER_ADMIN" ? "All districts" : admin.assignedDistricts.join(", ");
