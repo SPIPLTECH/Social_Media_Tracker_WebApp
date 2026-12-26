@@ -410,6 +410,15 @@ function WeekStrip({ week }: { week: Row["week"] }) {
   );
 }
 
+/** What the DCU can do about a status that is not automatic. */
+function statusHint(platform: Platform, status: DayStatus): string | undefined {
+  if (platform === "INSTAGRAM" && status === "NOT_TRACKABLE")
+    return "Meta's API reads only Instagram Business/Creator accounts, even if a personal profile is public. Ask the centre to switch to a Professional account (free, 1 minute) - then it is tracked automatically. Until then, tick Posted / No.";
+  if (status === "NOT_CONNECTED") return "This Facebook Page is not connected yet. Send the centre the /connect link (Dashboard -> Copy Facebook connect link).";
+  if (status === "NOT_TRACKABLE") return "The profile is private, empty or was not found.";
+  return undefined;
+}
+
 export function PlatformCell({
   platform,
   status,
@@ -448,7 +457,12 @@ export function PlatformCell({
   return (
     <div className="min-w-[230px] space-y-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className={`inline-flex whitespace-nowrap rounded-sm px-1 py-px text-[11px] font-bold uppercase leading-4 ${STATUS[status].cls}`}>{STATUS[status].label}</span>
+        <span
+          className={`inline-flex whitespace-nowrap rounded-sm px-1 py-px text-[11px] font-bold uppercase leading-4 ${STATUS[status].cls}`}
+          title={statusHint(platform, status)}
+        >
+          {platform === "INSTAGRAM" && status === "NOT_TRACKABLE" ? "Personal account" : STATUS[status].label}
+        </span>
         {source === "API" && status === "POSTED" && <span className="text-[11px] text-slate-400">auto</span>}
         {source === "MANUAL" && manual && (
           <span className="text-[11px] text-slate-400" title={`${manual.checkedByEmail} · ${fmtTime(manual.checkedAt)}`}>

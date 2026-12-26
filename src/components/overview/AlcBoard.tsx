@@ -44,7 +44,7 @@ const TODAY_LABEL: Record<string, string> = {
   POSTED: "Posted today",
   NO_POST_YET: "Not posted yet today",
   NOT_POSTED: "Not posted",
-  NOT_TRACKABLE: "Account is private or can't be read",
+  NOT_TRACKABLE: "Personal or private account - Meta can't read it automatically",
   NOT_CONNECTED: "Facebook Page not connected - send the centre the /connect link",
   NOT_CHECKED: "Not checked yet",
   UNAVAILABLE: "Not checked yet",
