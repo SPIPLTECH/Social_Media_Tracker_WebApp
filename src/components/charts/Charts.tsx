@@ -58,12 +58,11 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
   );
 }
 
-/** ALCs that posted per day, Instagram vs Facebook, with a range switch. */
+/** ALCs that posted per day on Instagram, Facebook and YouTube, with a range switch. */
 export function ActivityChart({ data, title = "ALCs posted per day", height = 240 }: { data: ActivityPoint[]; title?: string; height?: number }) {
   const [range, setRange] = useState(14);
   const id = useId().replace(/:/g, "");
   const shown = data.slice(-range);
-  const hasYoutube = data.some((d) => (d.youtube ?? 0) > 0);
 
   return (
     <section className="glass rounded-2xl p-5">
@@ -79,12 +78,10 @@ export function ActivityChart({ data, title = "ALCs posted per day", height = 24
               <span className="size-2.5 rounded-full" style={{ background: SKY }} aria-hidden />
               Facebook
             </span>
-            {hasYoutube && (
-              <span className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full" style={{ background: ROSE }} aria-hidden />
-                YouTube
-              </span>
-            )}
+            <span className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full" style={{ background: ROSE }} aria-hidden />
+              YouTube
+            </span>
           </div>
         </div>
         <div className="flex gap-4" role="tablist" aria-label="Chart range">
@@ -144,18 +141,16 @@ export function ActivityChart({ data, title = "ALCs posted per day", height = 24
               dot={{ r: 3, fill: SKY, strokeWidth: 0 }}
               activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }}
             />
-            {hasYoutube && (
-              <Area
-                name="YouTube"
-                type="monotone"
-                dataKey="youtube"
-                stroke={ROSE}
-                strokeWidth={2.5}
-                fill={`url(#yt-${id})`}
-                dot={{ r: 3, fill: ROSE, strokeWidth: 0 }}
-                activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }}
-              />
-            )}
+            <Area
+              name="YouTube"
+              type="monotone"
+              dataKey={(d: ActivityPoint) => d.youtube ?? 0}
+              stroke={ROSE}
+              strokeWidth={2.5}
+              fill={`url(#yt-${id})`}
+              dot={{ r: 3, fill: ROSE, strokeWidth: 0 }}
+              activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }}
+            />
           </AreaChart>
         </ResponsiveContainer>
       </div>
