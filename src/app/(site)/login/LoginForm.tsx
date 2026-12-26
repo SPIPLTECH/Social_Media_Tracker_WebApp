@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Eye, EyeOff, Lock, User } from "lucide-react";
 import { Button } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/client/api";
 import { homePath } from "@/lib/roles";
@@ -30,16 +30,15 @@ export function LoginForm({ next }: { next: string | null }) {
     <form onSubmit={onSubmit} className="space-y-5" noValidate>
       <div>
         <label htmlFor="email" className="label">
-          Email address
+          Username
         </label>
         <div className="relative">
-          <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+          <User className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
           <input
             id="email"
-            type="email"
+            type="text"
             autoComplete="username"
             required
-            placeholder="name@mkcl.org"
             className="input h-11 rounded-xl pl-10"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
