@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { apiFetch } from "@/lib/client/api";
 import { AlertTriangle, ArrowDown, Check, Link2, Pencil, Search, X } from "lucide-react";
 
 export interface AlcRow {
@@ -16,9 +18,12 @@ export interface AlcRow {
   todayStatus: string;
   instagramToday: string;
   facebookToday: string;
+  youtubeToday?: string;
+  youtubeUrl?: string | null;
   posts: number;
   instagramPosts: number;
   facebookPosts: number;
+  youtubePosts?: number;
   views: number;
   likes: number;
   lastPostDate: string | null;
@@ -29,6 +34,11 @@ type SortKey = "posts" | "views" | "lastPostDate" | "alcName";
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+
+const PLATFORM_NAMES: Record<string, string> = { IG: "Instagram", FB: "Facebook", YT: "YouTube" };
+
+/** IST calendar day, as used by the tracking data. */
+const istToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 const TODAY_LABEL: Record<string, string> = {
   POSTED: "Posted today",
@@ -52,7 +62,7 @@ function PlatformChip({ label, status, href, connected = false }: { label: strin
     </>
   );
   const common = `inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs font-medium ring-1 ring-inset ${cls}`;
-  const title = `${label === "IG" ? "Instagram" : "Facebook"}: ${TODAY_LABEL[status] ?? "Not checked yet"}${connected ? " · Page connected" : ""}`;
+  const title = `${PLATFORM_NAMES[label] ?? label}: ${TODAY_LABEL[status] ?? "Not checked yet"}${connected ? " · Page connected" : ""}`;
   return href ? (
     <a href={href} target="_blank" rel="noopener noreferrer" title={title} className={`${common} hover:ring-slate-900/30`}>
       {body}
@@ -146,13 +156,14 @@ export function AlcBoard({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] text-left text-sm">
+        <table className="w-full min-w-[920px] text-left text-sm">
           <thead>
             <tr className="border-y border-slate-100 bg-slate-50 text-xs text-slate-500">
               {th("alcName", "ALC", "text-left pl-5")}
               <th className="px-4 py-3 font-medium">Today</th>
               <th className="px-4 py-3 text-right font-medium">Instagram</th>
               <th className="px-4 py-3 text-right font-medium">Facebook</th>
+              <th className="px-4 py-3 text-right font-medium">YouTube</th>
               {th("posts", "Total posts")}
               {th("views", "Views")}
               {th("lastPostDate", "Last post")}
@@ -185,13 +196,15 @@ export function AlcBoard({
                   )}
                 </td>
                 <td className="px-4 py-3">
-                  <span className="flex gap-1.5">
+                  <span className="flex flex-wrap gap-1.5">
                     <PlatformChip label="IG" status={a.instagramToday} href={a.instagramUrl} />
                     <PlatformChip label="FB" status={a.facebookToday} href={a.facebookUrl} connected={a.facebookConnected} />
+                    {a.youtubeUrl && <PlatformChip label="YT" status={a.youtubeToday ?? "NOT_CHECKED"} href={a.youtubeUrl} />}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right text-slate-600">{fmt(a.instagramPosts)}</td>
                 <td className="px-4 py-3 text-right text-slate-600">{fmt(a.facebookPosts)}</td>
+                <td className="px-4 py-3 text-right text-slate-600">{fmt(a.youtubePosts ?? 0)}</td>
                 <td className="px-4 py-3 text-right font-semibold text-slate-900">{fmt(a.posts)}</td>
                 <td className="px-4 py-3 text-right text-slate-600">{fmt(a.views)}</td>
                 <td className="px-4 py-3 text-right text-slate-500">{a.lastPostDate ? shortDate(a.lastPostDate) : "—"}</td>
@@ -209,7 +222,7 @@ export function AlcBoard({
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-5 py-14 text-center text-slate-500">
+                <td colSpan={9} className="px-5 py-14 text-center text-slate-500">
                   {items.length === 0 ? "No ALCs yet. Upload your ALC list." : "No ALCs match."}
                 </td>
               </tr>

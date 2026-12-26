@@ -2,7 +2,7 @@ import { Types } from "mongoose";
 import { z } from "zod";
 import { ApiError } from "@/lib/api";
 import { addDays, isValidDay, istDay } from "@/lib/dates";
-import { PLATFORMS } from "@/lib/social-links";
+import { PLATFORM_LABEL, PLATFORMS, type Platform } from "@/lib/social-links";
 import { ALC } from "@/models/ALC";
 import { ManualCheck, MANUAL_CHECK_STATUSES } from "@/models/ManualCheck";
 import { logAudit, type AuditActor } from "./audit";
@@ -10,10 +10,11 @@ import { logAudit, type AuditActor } from "./audit";
 /** How far back a DCU may record or change a check. */
 export const MANUAL_CHECK_MAX_AGE_DAYS = 31;
 
-const HOSTS = {
+const HOSTS: Record<Platform, RegExp> = {
   FACEBOOK: /(^|\.)(facebook\.com|fb\.com|fb\.watch)$/i,
   INSTAGRAM: /(^|\.)instagram\.com$/i,
-} as const;
+  YOUTUBE: /(^|\.)(youtube\.com|youtu\.be)$/i,
+};
 
 const dayField = z.string().refine(isValidDay, "date must be YYYY-MM-DD");
 
@@ -47,7 +48,7 @@ export const manualCheckSchema = z
       return;
     }
     if (!HOSTS[v.platform].test(host)) {
-      ctx.addIssue({ code: "custom", path: ["postUrl"], message: `This is not a ${v.platform === "FACEBOOK" ? "Facebook" : "Instagram"} link` });
+      ctx.addIssue({ code: "custom", path: ["postUrl"], message: `This is not a ${PLATFORM_LABEL[v.platform]} link` });
     }
     if (v.status !== "POSTED") ctx.addIssue({ code: "custom", path: ["postUrl"], message: "A post link can only be added when the status is Posted" });
   });

@@ -1,5 +1,5 @@
 # Registers the background worker (npm run worker) in Windows Task Scheduler for the current user:
-# starts at logon, runs hidden, restarts automatically if it stops. Output goes to logs\worker.log
+# starts at logon, runs hidden, and is started again within 10 minutes if it ever stops. Output goes to logs\worker.log
 # (see scripts\run-worker.ps1).
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\install-worker-task.ps1
@@ -15,7 +15,11 @@ New-Item -ItemType Directory -Force "D:\.tmp-alc" | Out-Null
 
 $launcher = Join-Path $PSScriptRoot "run-worker.ps1"
 $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$launcher`"" -WorkingDirectory $ProjectDir
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+$atLogon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+# Watchdog: every 10 minutes Task Scheduler starts the worker if it is not running (a running one is left alone),
+# so it comes back by itself after sleep, a closed console or Ctrl+C.
+$watchdog = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 10)
+$trigger = @($atLogon, $watchdog)
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
   -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -MultipleInstances IgnoreNew
 

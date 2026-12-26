@@ -13,6 +13,7 @@ const ImportRowSchema = new Schema(
     alcId: { type: Schema.Types.ObjectId, ref: "ALC", default: null },
     facebookStatus: { type: String, default: null },
     instagramStatus: { type: String, default: null },
+    youtubeStatus: { type: String, default: null },
     /** Human-readable problems found on this row (link issues, missing fields, duplicates). */
     messages: { type: [String], default: [] },
     requiresReview: { type: Boolean, default: false },
@@ -44,6 +45,7 @@ const ImportSummarySchema = new Schema(
     missingEmail: { type: Number, default: 0 },
     missingDistrict: { type: Number, default: 0 },
     sharedProfileRecords: { type: Number, default: 0 },
+    youtubeLinks: { type: Number, default: 0 },
     requiresReview: { type: Number, default: 0 },
   },
   { _id: false },

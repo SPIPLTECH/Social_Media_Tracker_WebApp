@@ -20,8 +20,15 @@ interface Totals {
   comments: number;
 }
 const emptyTotals = (): Totals => ({ posts: 0, views: 0, likes: 0, comments: 0 });
-type AlcTotals = Totals & { instagramPosts: number; facebookPosts: number; lastPostDate: string | null };
-const emptyAlcTotals = (): AlcTotals => ({ ...emptyTotals(), instagramPosts: 0, facebookPosts: 0, lastPostDate: null });
+type AlcTotals = Totals & { instagramPosts: number; facebookPosts: number; youtubePosts: number; lastPostDate: string | null };
+const emptyAlcTotals = (): AlcTotals => ({ ...emptyTotals(), instagramPosts: 0, facebookPosts: 0, youtubePosts: 0, lastPostDate: null });
+
+/** Adds one platform's post count to the right per-platform counter. */
+function addPlatformPosts(t: AlcTotals, platform: string, n: number) {
+  if (platform === "INSTAGRAM") t.instagramPosts += n;
+  else if (platform === "FACEBOOK") t.facebookPosts += n;
+  else if (platform === "YOUTUBE") t.youtubePosts += n;
+}
 
 /** First day counted in campaign totals (CAMPAIGN_START_DATE=YYYY-MM-DD); older posts are ignored. */
 export function campaignStart(): string {
@@ -78,16 +85,14 @@ async function alcTotals(alcIds: Types.ObjectId[], days: number | null) {
     t.views += a.views;
     t.likes += a.likes;
     t.comments += a.comments;
-    if (a._id.platform === "INSTAGRAM") t.instagramPosts += a.posts;
-    else t.facebookPosts += a.posts;
+    addPlatformPosts(t, a._id.platform, a.posts);
   }
   for (const m of manual) {
     if (autoDays.has(`${m._id.alcId}|${m._id.platform}|${m._id.date}`)) continue;
     const t = get(String(m._id.alcId));
     seen(t, m._id.date);
     t.posts += 1;
-    if (m._id.platform === "INSTAGRAM") t.instagramPosts += 1;
-    else t.facebookPosts += 1;
+    addPlatformPosts(t, m._id.platform, 1);
   }
   return map;
 }
@@ -184,6 +189,8 @@ export async function alcPerformance(scope: Record<string, unknown>, days: numbe
         todayStatus: r.status,
         instagramToday: r.instagram.status,
         facebookToday: r.facebook.status,
+        youtubeToday: r.youtube.status,
+        youtubeUrl: r.youtube.profileUrl,
         ...t,
       };
     })
@@ -214,7 +221,7 @@ export async function trackingCalendar(scope: Record<string, unknown>, month: st
       let unknown = 0;
       for (const r of data.allItems) {
         const w = r.week[i];
-        if (w.instagram === "POSTED" || w.facebook === "POSTED") posted++;
+        if ([w.instagram, w.facebook, w.youtube].includes("POSTED")) posted++;
         else if (["NOT_POSTED", "NO_POST_YET"].includes(w.instagram) || ["NOT_POSTED", "NO_POST_YET"].includes(w.facebook)) notPosted++;
         else unknown++;
       }
@@ -230,6 +237,7 @@ export interface ActivityDay {
   /** ALCs with a post that day, per platform and on either platform. */
   instagram: number;
   facebook: number;
+  youtube: number;
   posted: number;
   /** Views of posts published that day; null before the campaign start. */
   views: number | null;
@@ -251,16 +259,18 @@ export async function activitySeries(scope: Record<string, unknown>, days = 30) 
   );
 
   const byDistrict: Record<string, number[]> = {};
-  const series: ActivityDay[] = t.days.map((day) => ({ day, instagram: 0, facebook: 0, posted: 0, views: day >= start ? (viewsByDay.get(day) ?? 0) : null }));
+  const series: ActivityDay[] = t.days.map((day) => ({ day, instagram: 0, facebook: 0, youtube: 0, posted: 0, views: day >= start ? (viewsByDay.get(day) ?? 0) : null }));
   for (const r of t.allItems) {
     const d = r.district ?? "";
     const row = (byDistrict[d] ??= t.days.map(() => 0));
     r.week.forEach((w, i) => {
       const ig = w.instagram === "POSTED";
       const fb = w.facebook === "POSTED";
+      const yt = w.youtube === "POSTED";
       if (ig) series[i].instagram++;
       if (fb) series[i].facebook++;
-      if (ig || fb) {
+      if (yt) series[i].youtube++;
+      if (ig || fb || yt) {
         series[i].posted++;
         row[i]++;
       }

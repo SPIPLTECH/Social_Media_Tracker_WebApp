@@ -11,7 +11,9 @@ import { useToast } from "@/components/ui/Toast";
 
 export type DayStatus = "POSTED" | "NO_POST_YET" | "NOT_POSTED" | "NOT_TRACKABLE" | "NOT_CHECKED" | "UNAVAILABLE" | "NO_ACCOUNT" | "FUTURE";
 type RowStatus = "POSTED" | "NOT_POSTED" | "TO_CHECK" | "NO_DATA";
-export type Platform = "INSTAGRAM" | "FACEBOOK";
+export type Platform = "INSTAGRAM" | "FACEBOOK" | "YOUTUBE";
+
+const PLATFORM_NAME: Record<Platform, string> = { INSTAGRAM: "Instagram", FACEBOOK: "Facebook", YOUTUBE: "YouTube" };
 export type ManualStatus = "POSTED" | "NOT_POSTED" | "UNAVAILABLE";
 
 export interface Post {
@@ -38,7 +40,8 @@ interface Row {
   status: RowStatus;
   instagram: { status: DayStatus; source: "API" | "MANUAL" | null; handle: string | null; profileUrl: string | null; manual: Manual | null; posts: Post[]; sync: { status: string; lastSuccessAt: string | null; error: string | null } };
   facebook: { status: DayStatus; source: "API" | "MANUAL" | null; profileUrl: string | null; linkStatus: string; manual: Manual | null; posts: Post[]; sync: { status: string; lastSuccessAt: string | null; error: string | null } };
-  week: { day: string; instagram: DayStatus; facebook: DayStatus; instagramPosts: number }[];
+  youtube?: { status: DayStatus; source: "API" | "MANUAL" | null; profileUrl: string | null; manual: Manual | null; posts: Post[] };
+  week: { day: string; instagram: DayStatus; facebook: DayStatus; youtube?: DayStatus; instagramPosts: number }[];
 }
 interface TrackingResponse {
   date: string;
@@ -170,7 +173,7 @@ export function TrackingBoard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
     <>
       <PageHeader
         title="Daily Tracking"
-        description="Posts are detected automatically from each ALC's public Instagram and Facebook profile. Use the buttons only where a profile cannot be seen."
+        description="Posts are detected automatically from each ALC's public Instagram, Facebook and YouTube. Use the buttons only where a profile cannot be seen."
         actions={
           <>
             <a href={`/api/tracking/daily/export?${toQuery({ ...filters, page: "", format: "xlsx" })}`} className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
@@ -227,12 +230,13 @@ export function TrackingBoard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
       </div>
 
       {/* Summary */}
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-6">
         <Tile label={`Posted · ${dateLabel}`} value={s?.posted} tone="green" active={filters.status === "POSTED"} onClick={() => setFilters({ status: filters.status === "POSTED" ? "" : "POSTED" })} />
         <Tile label="Not posted" value={s?.notPosted} tone="red" active={filters.status === "NOT_POSTED"} onClick={() => setFilters({ status: filters.status === "NOT_POSTED" ? "" : "NOT_POSTED" })} />
         <Tile label="To check" value={s?.toCheck} tone="amber" active={filters.status === "TO_CHECK"} onClick={() => setFilters({ status: filters.status === "TO_CHECK" ? "" : "TO_CHECK" })} />
         <Tile label="Instagram posted" value={s?.instagramPosted} suffix={s ? `· ${s.reels} reels` : undefined} />
         <Tile label="Facebook posted" value={s?.facebookPosted} />
+        <Tile label="YouTube posted" value={(s as { youtubePosted?: number } | undefined)?.youtubePosted} />
       </div>
 
       <Card>
@@ -241,7 +245,7 @@ export function TrackingBoard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search ALC code, name or @username" aria-label="Search" className="input pl-9" />
           </div>
-          {districts.length > 0 && (
+          {districts.length > 1 && (
             <select aria-label="District" className="input w-auto" value={filters.district} onChange={(e) => setFilters({ district: e.target.value })}>
               <option value="">All districts</option>
               {districts.map((d) => (
@@ -274,12 +278,13 @@ export function TrackingBoard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
           <ErrorState message={error} onRetry={() => load()} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1080px] text-left text-sm">
+            <table className="w-full min-w-[1320px] text-left text-sm">
               <thead className="border-b-2 border-slate-200 text-xs font-semibold text-slate-500">
                 <tr>
                   <th className="px-4 py-2.5">ALC</th>
                   <th className="px-4 py-2.5">Instagram · {dateLabel}</th>
                   <th className="px-4 py-2.5">Facebook · {dateLabel}</th>
+                  <th className="px-4 py-2.5">YouTube · {dateLabel}</th>
                   <th className="px-4 py-2.5">
                     <div className="flex gap-1 normal-case">
                       {(data?.days ?? []).map((d) => (
@@ -295,7 +300,7 @@ export function TrackingBoard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                 {loading && !data
                   ? Array.from({ length: 8 }).map((_, i) => (
                       <tr key={i}>
-                        {Array.from({ length: 4 }).map((__, j) => (
+                        {Array.from({ length: 5 }).map((__, j) => (
                           <td key={j} className="px-4 py-3">
                             <Skeleton className="h-4 w-full max-w-[180px]" />
                           </td>
@@ -340,6 +345,19 @@ export function TrackingBoard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                           />
                         </td>
                         <td className="px-4 py-3">
+                          <PlatformCell
+                            platform="YOUTUBE"
+                            status={r.youtube?.status ?? "NO_ACCOUNT"}
+                            source={r.youtube?.source ?? null}
+                            profileUrl={r.youtube?.profileUrl ?? null}
+                            profileLabel={r.youtube?.profileUrl ? "Open channel" : null}
+                            manual={r.youtube?.manual ?? null}
+                            posts={r.youtube?.posts ?? []}
+                            canMark={canMark && !!r.youtube?.profileUrl && !(r.youtube.status === "POSTED" && r.youtube.source === "API")}
+                            onMark={(st, url) => mark(r._id, "YOUTUBE", st, url)}
+                          />
+                        </td>
+                        <td className="px-4 py-3">
                           <WeekStrip week={r.week} />
                         </td>
                       </tr>
@@ -359,7 +377,7 @@ export function TrackingBoard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
 
       <p className="mt-4 text-xs leading-relaxed text-slate-500">
         <span className="font-medium text-slate-600">How to check:</span> filter <em>To check</em>, open each profile, then press <Check className="inline size-3" /> Posted or <X className="inline size-3" /> Not posted (or{" "}
-        <EyeOff className="inline size-3" /> if the profile does not open). &nbsp;Week strip: top row Instagram, bottom row Facebook — <Dot s="POSTED" /> posted · <Dot s="NOT_POSTED" /> not posted ·{" "}
+        <EyeOff className="inline size-3" /> if the profile does not open). &nbsp;Week strip: rows Instagram, Facebook, YouTube — <Dot s="POSTED" /> posted · <Dot s="NOT_POSTED" /> not posted ·{" "}
         <Dot s="NOT_CHECKED" /> not checked · <Dot s="UNAVAILABLE" /> unavailable. Meta does not share reach or views of other accounts.
       </p>
     </>
@@ -373,15 +391,18 @@ function Dot({ s }: { s: DayStatus }) {
 function WeekStrip({ week }: { week: Row["week"] }) {
   return (
     <div className="space-y-1">
-      {(["instagram", "facebook"] as const).map((p) => (
+      {(["instagram", "facebook", "youtube"] as const).map((p) => (
         <div key={p} className="flex gap-1">
-          {week.map((d) => (
-            <span
-              key={d.day}
-              title={`${p === "instagram" ? "Instagram" : "Facebook"} · ${formatDay(d.day)}: ${STATUS[d[p]].label}${p === "instagram" && d.instagramPosts > 1 ? ` (${d.instagramPosts} posts)` : ""}`}
-              className={`size-4 rounded-sm ${STATUS[d[p]].dot}`}
-            />
-          ))}
+          {week.map((d) => {
+            const st: DayStatus = d[p] ?? "NO_ACCOUNT";
+            return (
+              <span
+                key={d.day}
+                title={`${p === "instagram" ? "Instagram" : p === "facebook" ? "Facebook" : "YouTube"} · ${formatDay(d.day)}: ${STATUS[st].label}${p === "instagram" && d.instagramPosts > 1 ? ` (${d.instagramPosts} posts)` : ""}`}
+                className={`size-4 rounded-sm ${STATUS[st].dot}`}
+              />
+            );
+          })}
         </div>
       ))}
     </div>
@@ -438,7 +459,7 @@ export function PlatformCell({
             {profileLabel ?? "Profile"} <ExternalLink className="size-3" />
           </a>
         ) : (
-          <span className="text-xs text-slate-400">No {platform === "FACEBOOK" ? "Facebook" : "Instagram"} link</span>
+          <span className="text-xs text-slate-400">No {PLATFORM_NAME[platform]} link</span>
         )}
       </div>
 
@@ -515,7 +536,7 @@ export function PlatformCell({
             autoFocus
             value={link}
             onChange={(e) => setLink(e.target.value)}
-            placeholder={`Paste ${platform === "FACEBOOK" ? "Facebook" : "Instagram"} post link`}
+            placeholder={`Paste ${PLATFORM_NAME[platform]} post link`}
             className="input h-7 py-0 text-xs"
             aria-label="Post link"
           />

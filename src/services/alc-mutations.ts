@@ -4,7 +4,7 @@ import { ALC } from "@/models/ALC";
 import { AuditLog } from "@/models/AuditLog";
 import { SocialPost } from "@/models/SocialPost";
 import { ApiError } from "@/lib/api";
-import { normalizeFacebookLink, normalizeInstagramLink } from "@/lib/social-links";
+import { isUsableLink, normalizeFacebookLink, normalizeInstagramLink, normalizeLink, type Platform } from "@/lib/social-links";
 import type { createAlcSchema, updateAlcSchema } from "@/lib/validation/alc";
 import { getSharedKeys, profileFromLink, type ProfileField } from "./alc-helpers";
 import { logAudit, type AuditActor } from "./audit";
@@ -15,6 +15,14 @@ type UpdateInput = z.infer<typeof updateAlcSchema>;
 const oid = (id: string) => new Types.ObjectId(id);
 
 export async function createAlc(input: CreateInput, actor: AuditActor, request: Request) {
+  const links = [
+    normalizeFacebookLink(input.facebookUrl),
+    normalizeInstagramLink(input.instagramUrl),
+    normalizeLink("YOUTUBE", input.youtubeUrl),
+  ];
+  if (!links.some(isUsableLink)) {
+    throw new ApiError(400, "Add at least one social media link (Facebook, Instagram or YouTube)", "VALIDATION_ERROR", [{ path: "links", message: "Add at least one valid social media link" }]);
+  }
   const exists = await ALC.exists({ alcCode: new RegExp(`^${input.alcCode}$`, "i") });
   if (exists) throw new ApiError(409, `ALC code ${input.alcCode} already exists`, "DUPLICATE");
   const doc = await ALC.create({
@@ -25,6 +33,7 @@ export async function createAlc(input: CreateInput, actor: AuditActor, request: 
     email: input.email,
     facebook: profileFromLink(normalizeFacebookLink(input.facebookUrl), "ADMIN"),
     instagram: profileFromLink(normalizeInstagramLink(input.instagramUrl), "ADMIN"),
+    youtube: profileFromLink(normalizeLink("YOUTUBE", input.youtubeUrl), "ADMIN"),
     createdBy: oid(String(actor._id)),
     updatedBy: oid(String(actor._id)),
   });
@@ -70,6 +79,18 @@ export async function updateAlc(id: string, input: UpdateInput, actor: AuditActo
   };
   setLink("facebook", input.facebookUrl);
   setLink("instagram", input.instagramUrl);
+
+  // YouTube link (no admin confirmation step).
+  const extra: [Platform, "youtube", string | null | undefined][] = [["YOUTUBE", "youtube", input.youtubeUrl]];
+  for (const [platform, field, value] of extra) {
+    if (value === undefined) continue;
+    const before = current.get(`${field}.raw`) ?? null;
+    if ((before ?? "") === (value ?? "")) continue;
+    const link = normalizeLink(platform, value);
+    changes.push({ field: `${field}.url`, from: current.get(`${field}.url`) ?? null, to: link.url });
+    current.set(field, profileFromLink(link, "ADMIN"));
+    if (field === "youtube") current.set("youtubeSync", { status: "PENDING" });
+  }
 
   const confirmed: ProfileField[] = [];
   const confirm = (field: ProfileField, flag: boolean | undefined) => {

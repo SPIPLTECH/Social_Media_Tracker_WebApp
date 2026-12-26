@@ -26,8 +26,8 @@ const SocialPostSchema = new Schema(
     commentsCount: { type: Number, default: null },
     /** Public video/reel plays where the source shows them (not available from Meta's API for other accounts). */
     viewCount: { type: Number, default: null },
-    /** META_API = Instagram Business Discovery; APIFY = public-data provider. */
-    source: { type: String, enum: ["META_API", "APIFY"], default: "META_API" },
+    /** META_API = Meta Graph API; YOUTUBE_API = YouTube Data API; APIFY = public-data provider. */
+    source: { type: String, enum: ["META_API", "APIFY", "YOUTUBE_API"], default: "META_API" },
     firstSeenAt: { type: Date, required: true },
     lastSeenAt: { type: Date, required: true },
   },

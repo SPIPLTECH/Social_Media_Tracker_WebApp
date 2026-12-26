@@ -14,16 +14,20 @@ export async function buildAlcFilter(query: ListAlcQuery, scope: Record<string, 
   }
   if (query.district) and.push(query.district === "__none__" ? { district: null } : { district: query.district });
 
-  const fields = query.platform ? [query.platform === "FACEBOOK" ? "facebook" : "instagram"] as const : (["facebook", "instagram"] as const);
-  if (query.linkStatus) and.push({ $or: fields.map((f) => ({ [`${f}.status`]: query.linkStatus })) });
+  // Link-status filter covers all three platforms; review and shared-link checks apply to Facebook/Instagram.
+  const statusFields = query.platform ? [query.platform === "FACEBOOK" ? "facebook" : query.platform === "INSTAGRAM" ? "instagram" : "youtube"] : ["facebook", "instagram", "youtube"];
+  const fields = query.platform === "FACEBOOK" ? (["facebook"] as const) : query.platform === "INSTAGRAM" ? (["instagram"] as const) : query.platform === "YOUTUBE" ? ([] as const) : (["facebook", "instagram"] as const);
+  if (query.linkStatus) and.push({ $or: statusFields.map((f) => ({ [`${f}.status`]: query.linkStatus })) });
   if (query.review) {
     and.push(
-      query.platform
-        ? { $or: profileNeedsReviewFilter(fields[0], shared[fields[0]]) }
-        : requiresReviewFilter(shared),
+      query.platform === "YOUTUBE"
+        ? { "youtube.status": { $in: ["NEEDS_REVIEW", "INVALID"] } }
+        : query.platform
+          ? { $or: profileNeedsReviewFilter(fields[0]!, shared[fields[0]!]) }
+          : requiresReviewFilter(shared),
     );
   }
-  if (query.shared) {
+  if (query.shared && fields.length) {
     and.push({ $or: fields.map((f) => ({ [`${f}.dedupeKey`]: { $in: shared[f] } })) });
   }
   return { filter: and.length ? { $and: and } : {}, shared };
@@ -56,6 +60,7 @@ export async function listAlcs(query: ListAlcQuery, scope: Record<string, unknow
       isActive: d.isActive,
       facebook: { url: d.facebook?.url ?? null, status: d.facebook?.status ?? "MISSING", shared: !!d.facebook?.dedupeKey && fbShared.has(d.facebook.dedupeKey), adminConfirmed: !!d.facebook?.adminConfirmed },
       instagram: { url: d.instagram?.url ?? null, status: d.instagram?.status ?? "MISSING", shared: !!d.instagram?.dedupeKey && igShared.has(d.instagram.dedupeKey), adminConfirmed: !!d.instagram?.adminConfirmed },
+      youtube: { url: d.youtube?.url ?? null, status: d.youtube?.status ?? "MISSING", shared: false, adminConfirmed: false },
       requiresReview: profileNeedsReview(d.facebook, fbShared) || profileNeedsReview(d.instagram, igShared),
     })),
     total,
@@ -69,13 +74,14 @@ export async function listAlcs(query: ListAlcQuery, scope: Record<string, unknow
 export async function alcMeta(scope: Record<string, unknown>) {
   const shared = await getSharedKeys();
   const base = { ...scope, isActive: true };
-  const [total, inactive, districts, reviewCount, fbStatus, igStatus] = await Promise.all([
+  const [total, inactive, districts, reviewCount, fbStatus, igStatus, ytStatus] = await Promise.all([
     ALC.countDocuments(base),
     ALC.countDocuments({ ...scope, isActive: false }),
     ALC.distinct("district", scope),
     ALC.countDocuments({ $and: [base, requiresReviewFilter(shared)] }),
     ALC.aggregate([{ $match: base }, { $group: { _id: "$facebook.status", n: { $sum: 1 } } }]),
     ALC.aggregate([{ $match: base }, { $group: { _id: "$instagram.status", n: { $sum: 1 } } }]),
+    ALC.aggregate([{ $match: base }, { $group: { _id: "$youtube.status", n: { $sum: 1 } } }]),
   ]);
   const toMap = (rows: { _id: string; n: number }[]) => Object.fromEntries(rows.map((r) => [r._id, r.n]));
   return {
@@ -86,5 +92,6 @@ export async function alcMeta(scope: Record<string, unknown>) {
     hasUnassignedDistrict: (districts as (string | null)[]).some((d) => !d),
     facebookStatus: toMap(fbStatus),
     instagramStatus: toMap(igStatus),
+    youtubeStatus: toMap(ytStatus),
   };
 }

@@ -35,8 +35,6 @@ export const GET = handle(async (req) => {
     "ALC Code": d.alcCode,
     "ALC Name": d.alcName,
     District: d.district ?? "",
-    "Member Name": d.memberName ?? "",
-    Email: d.email ?? "",
     "Facebook URL": d.facebook?.url ?? "",
     "Facebook Status": d.facebook?.status ?? "MISSING",
     "Facebook Issues": issues(d.facebook?.issues),
@@ -45,11 +43,14 @@ export const GET = handle(async (req) => {
     "Instagram Status": d.instagram?.status ?? "MISSING",
     "Instagram Issues": issues(d.instagram?.issues),
     "Instagram Shared With Another ALC": d.instagram?.dedupeKey && ig.has(d.instagram.dedupeKey) ? "Yes" : "No",
+    "YouTube URL": d.youtube?.url ?? "",
+    "YouTube Status": d.youtube?.status ?? "MISSING",
     "Requires Review": profileNeedsReview(d.facebook, fb) || profileNeedsReview(d.instagram, ig) ? "Yes" : "No",
     Active: d.isActive ? "Yes" : "No",
     "Original Excel ID": d.originalExcelId ?? "",
     "Original Facebook Value": originalValue(d.originalImport?.values, "fackbooklink", "facebooklink", "facebook"),
     "Original Instagram Value": originalValue(d.originalImport?.values, "instagramlink", "instagram"),
+    "Original YouTube Value": originalValue(d.originalImport?.values, "youtubelink", "youtubechannel", "youtube"),
   }));
 
   const body = buildSpreadsheet(rows.length ? rows : [{ "ALC Code": "", "ALC Name": "" }], format, "ALCs");

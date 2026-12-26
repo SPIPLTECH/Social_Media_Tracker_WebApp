@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Connect Facebook Page" };
 const ERRORS: Record<string, (q: Record<string, string>) => string> = {
   alc: (q) => `ALC code "${q.alc ?? ""}" was not found. Check the code and try again.`,
   no_match: (q) =>
-    `The Page you chose${q.pages ? ` (${q.pages})` : ""} does not match the Facebook link registered for ALC ${q.alc ?? ""}. Ask your DCU to update the Facebook link, then connect again.`,
+    `You chose several Pages${q.pages ? ` (${q.pages})` : ""} and none matches the Facebook link registered for ALC ${q.alc ?? ""}. Connect again and select only your centre's Page.`,
   no_pages: () => "No Facebook Page was found on this Facebook account. Log in with the account that manages your centre's Page.",
   cancelled: () => "The connection was cancelled on Facebook. You can try again any time.",
   expired: () => "The connection took too long or was opened in another browser. Please start again.",

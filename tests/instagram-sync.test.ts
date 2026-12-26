@@ -202,6 +202,8 @@ describe("Daily tracking", () => {
     const quiet = await makeAlc("6002", "quiet");
     const personal = await makeAlc("6003", "personal_user");
     await makeAlc("6004", "never_checked", "Wardha");
+    // All four have a Facebook Page too (a platform without a link would show as "no account").
+    await ALC.updateMany({ alcCode: { $in: ["6001", "6002", "6003", "6004"] } }, { $set: { facebook: { url: "https://www.facebook.com/somepage", status: "VALID" } } });
 
     const meta = fakeMeta({
       alpha: discovery("alpha", [{ id: "m1", timestamp: new Date().toISOString(), media_type: "VIDEO", media_product_type: "REELS", permalink: "https://www.instagram.com/reel/X1/", like_count: 3 }]),

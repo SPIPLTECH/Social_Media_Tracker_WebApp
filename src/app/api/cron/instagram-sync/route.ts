@@ -4,6 +4,7 @@ import { ApiError, handle, ok } from "@/lib/api";
 import { SyncRun } from "@/models/SyncRun";
 import { runInstagramSync } from "@/services/instagram-sync";
 import { getFacebookGraphConfig, runFacebookGraphSync } from "@/services/facebook-graph-sync";
+import { getYoutubeConfig, runYoutubeSync } from "@/services/youtube-sync";
 import { collectPublicSyncs, startPublicSync, withinActiveHours } from "@/services/public-sync";
 
 export const runtime = "nodejs";
@@ -13,7 +14,8 @@ export const maxDuration = 60;
  * Scheduled sync - call every 10-15 minutes with `Authorization: Bearer <CRON_SECRET>`.
  *  1. Meta API check of a batch of Instagram Business/Creator accounts (free; INSTAGRAM_ACTIVE_HOURS).
  *  2. Facebook Pages via Meta's Graph API (official; all public Pages once PPCA is approved).
- *  3. Collect finished public-data (Apify) runs, if Apify is enabled.
+ *  3. YouTube channels via the YouTube Data API.
+ *  4. Collect finished public-data (Apify) runs, if Apify is enabled.
  *  3. Start Facebook checks at the APIFY_RUN_AT_HOURS slots, within APIFY_MONTHLY_BUDGET_USD.
  * Every step is idempotent, so repeated or overlapping calls are safe.
  */
@@ -27,6 +29,7 @@ const REQUIRED_ENV = [
   "CAMPAIGN_START_DATE",
   "INSTAGRAM_ACTIVE_HOURS",
   "INSTAGRAM_RECHECK_MINUTES",
+  "YOUTUBE_API_KEY",
 ] as const;
 
 async function run(req: Request) {
@@ -51,9 +54,17 @@ async function run(req: Request) {
 
   if (getFacebookGraphConfig() && withinActiveHours(process.env.FACEBOOK_ACTIVE_HOURS ?? "7-23")) {
     try {
-      result.facebookApi = await runFacebookGraphSync({ timeBudgetMs: 20_000 });
+      result.facebookApi = await runFacebookGraphSync({ timeBudgetMs: 12_000 });
     } catch (err) {
       result.facebookApiError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  if (getYoutubeConfig() && withinActiveHours(process.env.YOUTUBE_ACTIVE_HOURS ?? "7-23")) {
+    try {
+      result.youtubeApi = await runYoutubeSync({ timeBudgetMs: 10_000 });
+    } catch (err) {
+      result.youtubeApiError = err instanceof Error ? err.message : String(err);
     }
   }
 

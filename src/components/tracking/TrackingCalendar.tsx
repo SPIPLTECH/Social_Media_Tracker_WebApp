@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Download, List } from "lucide-react";
@@ -9,69 +8,32 @@ import { addDays } from "@/lib/dates";
 import { useToast } from "@/components/ui/Toast";
 import { PlatformCell, type DayStatus, type Manual, type ManualStatus, type Platform, type Post } from "./TrackingBoard";
 
-export interface CalendarDay {
-  day: string;
-  status: "COMPLETE" | "INCOMPLETE" | "NO_DATA" | "FUTURE";
-  posted: number;
-  notPosted: number;
-  unknown: number;
-}
-
 export interface PanelRow {
   _id: string;
   alcCode: string;
   alcName: string;
   instagram: { status: DayStatus; source: "API" | "MANUAL" | null; handle: string | null; profileUrl: string | null; manual: Manual | null; posts: Post[] };
   facebook: { status: DayStatus; source: "API" | "MANUAL" | null; profileUrl: string | null; manual: Manual | null; posts: Post[] };
+  youtube?: { status: DayStatus; source: "API" | "MANUAL" | null; profileUrl: string | null; manual: Manual | null; posts: Post[] };
 }
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-/**
- * Day colour. All ALCs: a single-hue sequential ramp by share of ALCs that posted (light -> dark green),
- * grey when there is no data. One ALC: posted (green) / not posted (red) / no data (grey).
- */
-const RAMP = [
-  { min: 0, cls: "bg-emerald-50 text-emerald-800" },
-  { min: 0.25, cls: "bg-emerald-100 text-emerald-800" },
-  { min: 0.5, cls: "bg-emerald-300 text-emerald-800" },
-  { min: 0.75, cls: "bg-emerald-600 text-white" },
-  { min: 1, cls: "bg-emerald-800 text-white" },
-];
-function dayClass(d: CalendarDay, single: boolean): string {
-  if (d.status === "FUTURE") return "bg-white text-slate-300 ring-1 ring-slate-200";
-  if (d.status === "NO_DATA") return "bg-slate-100 text-slate-500";
-  const known = d.posted + d.notPosted;
-  if (single) return d.posted ? "bg-emerald-600 text-white" : "bg-red-100 text-red-700";
-  const share = known ? d.posted / (d.posted + d.notPosted + d.unknown) : 0;
-  let cls = RAMP[0].cls;
-  for (const r of RAMP) if (share >= r.min) cls = r.cls;
-  return cls;
-}
-function dayLabel(d: CalendarDay, single: boolean): string {
-  if (d.status === "FUTURE") return "upcoming";
-  if (d.status === "NO_DATA") return "no data";
-  if (single) return d.posted ? "posted" : "not posted";
-  return `${d.posted} of ${d.posted + d.notPosted + d.unknown} ALCs posted`;
-}
 const MAX_CHECK_AGE_DAYS = 31;
 
+const longDate = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
 export function TrackingCalendar({
-  month,
   today,
   selectedDate,
   selectedAlc,
   alcs,
-  days,
   rows,
   districtLabel,
 }: {
-  month: string;
   today: string;
   selectedDate: string;
   selectedAlc: string;
   alcs: { _id: string; alcCode: string; alcName: string }[];
-  days: CalendarDay[];
   rows: PanelRow[];
   districtLabel: string;
 }) {
@@ -79,9 +41,6 @@ export function TrackingCalendar({
   const pathname = usePathname();
   const params = useSearchParams();
   const toast = useToast();
-  const [y, m] = month.split("-").map(Number);
-  const single = selectedAlc !== "ALL";
-  const firstWeekday = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
 
   const go = (patch: Record<string, string | null>) => {
     const sp = new URLSearchParams(params.toString());
@@ -91,10 +50,7 @@ export function TrackingCalendar({
     }
     router.push(`${pathname}?${sp.toString()}`, { scroll: false });
   };
-  const shiftMonth = (delta: number) => {
-    const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-    go({ month: d.toISOString().slice(0, 7) });
-  };
+  const goDay = (d: string) => go({ date: d >= today ? null : d });
 
   const canMark = selectedDate <= today && selectedDate >= addDays(today, -MAX_CHECK_AGE_DAYS);
   async function mark(alcId: string, platform: Platform, status: ManualStatus | null, postUrl?: string | null) {
@@ -116,7 +72,7 @@ export function TrackingCalendar({
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Daily Tracking ({districtLabel})</h1>
-          <p className="mt-1 text-sm text-slate-500">Monthly posting calendar and date-wise Instagram &amp; Facebook status</p>
+          <p className="mt-1 text-sm text-slate-500">Day-wise Instagram, Facebook &amp; YouTube status of every ALC</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -141,88 +97,48 @@ export function TrackingCalendar({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-        {/* Calendar */}
-        <section className="glass rounded-xl  p-5 shadow-sm lg:col-span-5">
-          <div className="mb-4 flex items-center justify-between">
-            <button onClick={() => shiftMonth(-1)} className="inline-flex items-center gap-1 glass rounded-xl  px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-              <ChevronLeft className="size-4" /> Prev
-            </button>
-            <h2 className="text-base font-bold text-slate-900">
-              {MONTHS[m - 1]} {y}
-            </h2>
-            <button
-              onClick={() => shiftMonth(1)}
-              disabled={month >= today.slice(0, 7)}
-              className="inline-flex items-center gap-1 glass rounded-xl  px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-            >
-              Next <ChevronRight className="size-4" />
-            </button>
-          </div>
-          <div className="grid grid-cols-7 gap-1.5">
-            {WEEKDAYS.map((w) => (
-              <div key={w} className="pb-1 text-center text-xs font-bold uppercase text-slate-400">
-                {w}
-              </div>
-            ))}
-            {Array.from({ length: firstWeekday }).map((_, i) => (
-              <div key={`e${i}`} />
-            ))}
-            {days.map((d) => {
-              const n = Number(d.day.slice(8));
-              const selected = d.day === selectedDate;
-              const total = d.posted + d.notPosted + d.unknown;
-              return (
-                <button
-                  key={d.day}
-                  type="button"
-                  disabled={d.status === "FUTURE"}
-                  onClick={() => go({ date: d.day === today ? null : d.day })}
-                  title={`${d.day} — ${dayLabel(d, single)}`}
-                  aria-label={`${d.day}: ${dayLabel(d, single)}`}
-                  aria-pressed={selected}
-                  className={`flex aspect-square flex-col items-center justify-center rounded-md text-sm font-semibold transition-shadow enabled:hover:shadow-md ${dayClass(d, single)} ${selected ? "ring-2 ring-brand-600 ring-offset-2" : ""} ${d.day === today ? "underline decoration-2 underline-offset-2" : ""}`}
-                >
-                  {n}
-                  {!single && d.status !== "FUTURE" && d.status !== "NO_DATA" && total > 1 && <span className="text-[10px] font-medium opacity-80">{d.posted}/{total}</span>}
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-5 flex flex-wrap gap-4 text-xs font-medium text-slate-500">
-            {single ? (
-              <>
-                <Legend cls="bg-emerald-600" label="Posted" />
-                <Legend cls="bg-red-100" label="Not posted" />
-              </>
-            ) : (
-              <span className="flex items-center gap-1.5">
-                Fewer
-                {RAMP.map((r) => (
-                  <span key={r.min} className={`size-3 rounded-sm ${r.cls.split(" ")[0]}`} />
-                ))}
-                More ALCs posted
-              </span>
-            )}
-            <Legend cls="bg-slate-100 ring-1 ring-slate-200" label="No data" />
-          </div>
-        </section>
-
-        {/* Selected date */}
-        <section className="overflow-hidden glass rounded-xl  lg:col-span-7">
+      <div>
+        <section className="overflow-hidden glass rounded-xl">
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h2 className="text-sm font-bold text-slate-900">{selectedDate === today ? `Today · ${selectedDate}` : selectedDate}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <button onClick={() => goDay(addDays(selectedDate, -1))} className="inline-flex size-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Previous day">
+                <ChevronLeft className="size-4" />
+              </button>
+              <input
+                type="date"
+                aria-label="Date"
+                value={selectedDate}
+                max={today}
+                onChange={(e) => e.target.value && goDay(e.target.value)}
+                className="input h-9 w-auto rounded-xl"
+              />
+              <button
+                onClick={() => goDay(addDays(selectedDate, 1))}
+                disabled={selectedDate >= today}
+                className="inline-flex size-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                aria-label="Next day"
+              >
+                <ChevronRight className="size-4" />
+              </button>
+              <h2 className="text-sm font-semibold text-slate-900">{selectedDate === today ? `Today · ${longDate(selectedDate)}` : longDate(selectedDate)}</h2>
+              {selectedDate !== today && (
+                <button onClick={() => goDay(today)} className="text-xs font-medium text-brand-700 hover:underline">
+                  Back to today
+                </button>
+              )}
+            </div>
             <span className="text-xs text-slate-500">
-              {rows.filter((r) => r.instagram.status === "POSTED" || r.facebook.status === "POSTED").length} of {rows.length} posted
+              {rows.filter((r) => r.instagram.status === "POSTED" || r.facebook.status === "POSTED" || r.youtube?.status === "POSTED").length} of {rows.length} posted
             </span>
           </div>
-          <div className="max-h-[640px] overflow-auto">
-            <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+          <div className="max-h-[720px] overflow-auto">
+            <table className="w-full min-w-[860px] border-collapse text-left text-sm">
               <thead className="sticky top-0 bg-slate-50">
                 <tr className="border-b-2 border-slate-200 text-xs font-semibold text-slate-500">
                   <th className="px-4 py-3">ALC</th>
                   <th className="px-4 py-3">Instagram</th>
                   <th className="px-4 py-3">Facebook</th>
+                  <th className="px-4 py-3">YouTube</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 align-top">
@@ -260,11 +176,24 @@ export function TrackingCalendar({
                         onMark={(st, url) => mark(r._id, "FACEBOOK", st, url)}
                       />
                     </td>
+                    <td className="px-4 py-3">
+                      <PlatformCell
+                        platform="YOUTUBE"
+                        status={r.youtube?.status ?? "NO_ACCOUNT"}
+                        source={r.youtube?.source ?? null}
+                        profileUrl={r.youtube?.profileUrl ?? null}
+                        profileLabel={r.youtube?.profileUrl ? "Open channel" : null}
+                        manual={r.youtube?.manual ?? null}
+                        posts={r.youtube?.posts ?? []}
+                        canMark={canMark && !!r.youtube?.profileUrl && !(r.youtube.status === "POSTED" && r.youtube.source === "API")}
+                        onMark={(st, url) => mark(r._id, "YOUTUBE", st, url)}
+                      />
+                    </td>
                   </tr>
                 ))}
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="px-4 py-10 text-center text-slate-500">
+                    <td colSpan={4} className="px-4 py-10 text-center text-slate-500">
                       No ALCs yet. Upload your ALC list from Data Import.
                     </td>
                   </tr>
@@ -275,14 +204,5 @@ export function TrackingCalendar({
         </section>
       </div>
     </>
-  );
-}
-
-function Legend({ cls, label }: { cls: string; label: string }) {
-  return (
-    <span className="flex items-center gap-1.5">
-      <span className={`size-3 rounded ${cls}`} />
-      {label}
-    </span>
   );
 }

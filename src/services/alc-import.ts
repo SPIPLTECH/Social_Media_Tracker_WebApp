@@ -1,14 +1,22 @@
 import { Types } from "mongoose";
 import { ALC } from "@/models/ALC";
 import { ImportBatch, type ImportRowOutcome } from "@/models/ImportBatch";
-import { describeIssue, normalizeFacebookLink, normalizeInstagramLink, type NormalizedLink } from "@/lib/social-links";
+import { describeIssue, isUsableLink, normalizeFacebookLink, normalizeInstagramLink, normalizeLink, type NormalizedLink } from "@/lib/social-links";
 import { detectSpreadsheetType, parseSpreadsheet, type ParsedSheet, type SpreadsheetType } from "./spreadsheet";
 import { profileFromLink } from "./alc-helpers";
 import { logAudit, type AuditActor } from "./audit";
 
 /* ───────────────────────── Column mapping ───────────────────────── */
 
-export const IMPORT_FIELDS = ["originalExcelId", "alcCode", "alcName", "district", "memberName", "email", "facebook", "instagram"] as const;
+export const IMPORT_FIELDS = ["originalExcelId", "alcCode", "alcName", "district", "memberName", "email", "facebook", "instagram", "youtube"] as const;
+
+/** Link columns: the ALC field, the platform and how it is labelled in messages. */
+const LINK_COLUMNS = [
+  { field: "facebook", platform: "FACEBOOK", label: "Facebook" },
+  { field: "instagram", platform: "INSTAGRAM", label: "Instagram" },
+  { field: "youtube", platform: "YOUTUBE", label: "YouTube" },
+] as const;
+type LinkField = (typeof LINK_COLUMNS)[number]["field"];
 export type ImportField = (typeof IMPORT_FIELDS)[number];
 
 const HEADER_ALIASES: Record<ImportField, string[]> = {
@@ -21,6 +29,7 @@ const HEADER_ALIASES: Record<ImportField, string[]> = {
   // "Fackbook Link" is misspelled in the original source file.
   facebook: ["facebooklink", "fackbooklink", "facebook", "fb", "fblink", "facebookprofile", "facebookurl", "facebookpagelink", "facebookid"],
   instagram: ["instagramlink", "instagram", "insta", "ig", "instalink", "instagramprofile", "instagramurl", "instagramid"],
+  youtube: ["youtube", "youtubelink", "youtubechannel", "youtubechannellink", "youtubeurl", "yt", "ytlink", "ytchannel"],
 };
 
 const normHeader = (h: string) => h.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -43,6 +52,10 @@ export function mapColumns(headers: string[]): { mapping: Partial<Record<ImportF
   if (!mapping.instagram) {
     const h = headers.find((x) => !used.has(x) && /insta/.test(normHeader(x)));
     if (h) (mapping.instagram = h), used.add(h);
+  }
+  if (!mapping.youtube) {
+    const h = headers.find((x) => !used.has(x) && /youtube|^yt/.test(normHeader(x)));
+    if (h) (mapping.youtube = h), used.add(h);
   }
   return { mapping, unmapped: headers.filter((h) => !used.has(h)) };
 }
@@ -75,6 +88,7 @@ export interface AnalyzedRow {
   email: string | null;
   facebook: NormalizedLink;
   instagram: NormalizedLink;
+  youtube: NormalizedLink;
   outcome: ImportRowOutcome;
   existingId: Types.ObjectId | null;
   /** Skip mode: existing ALC had no district and receives this row's district. */
@@ -147,10 +161,16 @@ export function analyzeRows(
     if (rawEmail && EMAIL_RE.test(rawEmail)) email = rawEmail.toLowerCase();
     else if (rawEmail && rawEmail.toLowerCase() !== "anonymous") messages.push(`Email "${rawEmail}" is not a valid address - not stored`);
 
-    const facebook = normalizeFacebookLink(get(values, "facebook"));
-    const instagram = normalizeInstagramLink(get(values, "instagram"));
-    for (const i of facebook.issues) if (i !== "TRACKING_PARAMS_REMOVED") messages.push(`Facebook: ${describeIssue(i)}`);
-    for (const i of instagram.issues) if (i !== "TRACKING_PARAMS_REMOVED") messages.push(`Instagram: ${describeIssue(i)}`);
+    const links = {
+      facebook: normalizeFacebookLink(get(values, "facebook")),
+      instagram: normalizeInstagramLink(get(values, "instagram")),
+      youtube: normalizeLink("YOUTUBE", get(values, "youtube")),
+    } satisfies Record<LinkField, NormalizedLink>;
+    // A platform left empty is fine (it can be added later); only report problems with values that were given.
+    for (const { field, label } of LINK_COLUMNS) {
+      for (const i of links[field].issues) if (i !== "TRACKING_PARAMS_REMOVED" && i !== "MISSING") messages.push(`${label}: ${describeIssue(i)}`);
+    }
+    const hasLink = LINK_COLUMNS.some(({ field }) => isUsableLink(links[field]));
 
     const fileDistrict = cleanText(get(values, "district"));
     const district = options.forceDistrict ? options.district ?? null : fileDistrict ?? options.district ?? null;
@@ -189,6 +209,11 @@ export function analyzeRows(
         outcome = "CREATED";
       }
     }
+    // New or updated centres need at least one usable social link.
+    if ((outcome === "CREATED" || outcome === "UPDATED") && !hasLink) {
+      outcome = "INVALID_ROW";
+      messages.unshift("No usable social media link (Facebook, Instagram or YouTube) - row not imported");
+    }
 
     return {
       rowNumber,
@@ -200,8 +225,7 @@ export function analyzeRows(
       assignDistrict,
       memberName: cleanText(get(values, "memberName")),
       email,
-      facebook,
-      instagram,
+      ...links,
       outcome,
       existingId,
       messages,
@@ -217,11 +241,11 @@ export function analyzeRows(
     if (dup.outcome !== "DUPLICATE_IN_FILE") continue;
     const kept = keptByCode.get(dup.alcCode!.toUpperCase());
     if (!kept) continue;
-    for (const [field, label] of [["facebook", "Facebook"], ["instagram", "Instagram"]] as const) {
+    for (const { field, label } of LINK_COLUMNS) {
       if (linkScore(dup[field]) < linkScore(kept[field])) continue;
       kept[field] = dup[field];
       kept.messages = kept.messages.filter((m) => !m.startsWith(`${label}: `));
-      for (const i of dup[field].issues) if (i !== "TRACKING_PARAMS_REMOVED") kept.messages.push(`${label}: ${describeIssue(i)}`);
+      for (const i of dup[field].issues) if (i !== "TRACKING_PARAMS_REMOVED" && i !== "MISSING") kept.messages.push(`${label}: ${describeIssue(i)}`);
     }
     dup.messages[0] = `Duplicate ALC code - merged into row ${kept.rowNumber} (best links kept)`;
   }
@@ -267,7 +291,8 @@ export function analyzeRows(
     r.requiresReview =
       r.outcome === "INVALID_ROW" ||
       r.outcome === "OTHER_DISTRICT" ||
-      (r.outcome !== "SKIPPED_EXISTING" && (r.facebook.status !== "VALID" || r.instagram.status !== "VALID" || shared.length > 0));
+      // Empty platforms are allowed; a link that was given but cannot be used needs a look.
+      (r.outcome !== "SKIPPED_EXISTING" && (LINK_COLUMNS.some(({ field }) => r[field].status === "NEEDS_REVIEW" || r[field].status === "INVALID") || shared.length > 0));
   }
 
   return { columnMapping: mapping, unmappedColumns: unmapped, rows, sharedProfiles };
@@ -296,6 +321,7 @@ export function summarize(rows: AnalyzedRow[], sharedProfiles: SharedProfileGrou
     missingEmail: count(applied, (r) => !r.email),
     missingDistrict: count(applied, (r) => !r.district),
     sharedProfileRecords: count(applied, (r) => !!r.alcCode && sharedCodes.has(r.alcCode)),
+    youtubeLinks: count(applied, (r) => isUsableLink(r.youtube)),
     requiresReview: count(rows, (r) => r.requiresReview),
   };
 }
@@ -345,6 +371,7 @@ export async function commitImport(analysis: ImportAnalysis, actor: AuditActor |
       email: r.email,
       facebook: profileFromLink(r.facebook, "IMPORT"),
       instagram: profileFromLink(r.instagram, "IMPORT"),
+      youtube: profileFromLink(r.youtube, "IMPORT"),
       isActive: true,
       originalImport: { batchId, fileName: analysis.fileName, rowNumber: r.rowNumber, importedAt: now, values: r.values },
       lastImportBatchId: batchId,
@@ -385,16 +412,19 @@ export async function commitImport(analysis: ImportAnalysis, actor: AuditActor |
     if (r.district) set.district = r.district;
     if (r.memberName) set.memberName = r.memberName;
     if (r.email) set.email = r.email;
-    for (const field of ["facebook", "instagram"] as const) {
+    for (const { field, label } of LINK_COLUMNS) {
+      // An empty cell never wipes a link that is already there.
+      if (r[field].status === "MISSING") continue;
       if (current[field]?.source === "ADMIN") {
-        r.messages.push(`${field === "facebook" ? "Facebook" : "Instagram"} link kept - it was edited by an admin`);
+        r.messages.push(`${label} link kept - it was edited by an admin`);
       } else if (current[field]?.raw !== r[field].raw) {
         set[field] = profileFromLink(r[field], "IMPORT");
         if (field === "instagram") set.instagramSync = { status: "PENDING" };
+        if (field === "youtube") set.youtubeSync = { status: "PENDING" };
       }
     }
     const changes = Object.entries(set)
-      .filter(([k]) => !["lastImportBatchId", "updatedBy", "instagramSync"].includes(k))
+      .filter(([k]) => !["lastImportBatchId", "updatedBy", "instagramSync", "youtubeSync"].includes(k))
       .map(([k, v]) => ({ field: k, from: (current as Record<string, unknown>)[k] ?? null, to: v }))
       .filter((c) => JSON.stringify(c.from) !== JSON.stringify(c.to));
     await ALC.updateOne({ _id: r.existingId }, { $set: set });
@@ -425,6 +455,7 @@ export async function commitImport(analysis: ImportAnalysis, actor: AuditActor |
       alcId: (r as AnalyzedRow & { createdId?: Types.ObjectId }).createdId ?? r.existingId ?? null,
       facebookStatus: r.facebook.status,
       instagramStatus: r.instagram.status,
+      youtubeStatus: r.youtube.status,
       messages: r.messages,
       requiresReview: r.requiresReview,
       values: r.values,
@@ -467,6 +498,7 @@ export function analysisToResponse(a: ImportAnalysis) {
       facebookUrl: r.facebook.url,
       instagramStatus: r.instagram.status,
       instagramUrl: r.instagram.url,
+      youtubeUrl: r.youtube.url,
       messages: r.messages,
       requiresReview: r.requiresReview,
     })),

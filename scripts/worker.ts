@@ -19,6 +19,7 @@ import { connectDB } from "../src/lib/db";
 import { getMetaConfig } from "../src/lib/meta";
 import { runInstagramSync } from "../src/services/instagram-sync";
 import { getFacebookGraphConfig, runFacebookGraphSync } from "../src/services/facebook-graph-sync";
+import { getYoutubeConfig, runYoutubeSync } from "../src/services/youtube-sync";
 import { collectPublicSyncs, startPublicSync, withinActiveHours } from "../src/services/public-sync";
 
 const INTERVAL_MS = Math.max(2, Number(process.env.WORKER_INTERVAL_MINUTES) || 10) * 60_000;
@@ -61,6 +62,11 @@ async function tick() {
   if (getFacebookGraphConfig() && Date.now() > metaBlockedUntil && withinActiveHours(process.env.FACEBOOK_ACTIVE_HOURS ?? "7-23")) {
     const f = await runFacebookGraphSync({ timeBudgetMs: 120_000 });
     parts.push(`facebook api: ${f.pagesOk}/${f.pagesChecked} read, ${f.newPosts} new${f.waitingForApproval ? `, ${f.waitingForApproval} waiting for Meta approval` : ""}${f.stopReason ? ` (${f.stopReason})` : ""}`);
+  }
+  // YouTube channels via the YouTube Data API (free daily quota).
+  if (getYoutubeConfig() && withinActiveHours(process.env.YOUTUBE_ACTIVE_HOURS ?? "7-23")) {
+    const y = await runYoutubeSync({ timeBudgetMs: 120_000 });
+    parts.push(`youtube: ${y.channelsOk}/${y.channelsChecked} read, ${y.newVideos} new${y.stopReason ? ` (${y.stopReason})` : ""}`);
   }
   for (const c of await collectPublicSyncs()) parts.push(`${c.platform.toLowerCase()}: +${c.newPosts} posts (${c.withPosts} profiles)`);
   for (const p of ["INSTAGRAM", "FACEBOOK"] as const) {

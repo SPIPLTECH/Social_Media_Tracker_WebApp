@@ -22,6 +22,7 @@ interface AlcRow {
   isActive: boolean;
   facebook: ProfileCell;
   instagram: ProfileCell;
+  youtube?: ProfileCell;
   requiresReview: boolean;
 }
 interface ListResponse {
@@ -38,6 +39,7 @@ interface Meta {
   districts: string[];
   hasUnassignedDistrict: boolean;
   facebookStatus: Record<string, number>;
+  youtubeStatus?: Record<string, number>;
   instagramStatus: Record<string, number>;
 }
 
@@ -88,7 +90,9 @@ export function AlcTable({ canEdit, canImport }: { canEdit: boolean; canImport: 
     load();
   }, [load]);
   useEffect(() => {
-    apiFetch<Meta>("/api/alcs/meta").then(setMeta).catch(() => setMeta(null));
+    apiFetch<Meta>("/api/alcs/meta")
+      .then(setMeta)
+      .catch(() => setMeta(null));
   }, []);
 
   const sortBy = (col: string) => {
@@ -108,22 +112,34 @@ export function AlcTable({ canEdit, canImport }: { canEdit: boolean; canImport: 
     <>
       <PageHeader
         title="ALC Management"
-        description="Authorised Learning Centres and their Facebook and Instagram profiles."
+        description="Authorised Learning Centres and their Instagram, Facebook and YouTube links."
         actions={
           <>
-            <a href={exportHref("xlsx")} className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <a
+              href={exportHref("xlsx")}
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
               <Download className="size-4" /> Excel
             </a>
-            <a href={exportHref("csv")} className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <a
+              href={exportHref("csv")}
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
               <Download className="size-4" /> CSV
             </a>
             {canImport && (
-              <Link href="/imports" className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              <Link
+                href="/imports"
+                className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
                 <FileUp className="size-4" /> Import
               </Link>
             )}
             {canEdit && (
-              <Link href="/alcs/new" className="inline-flex h-9 items-center gap-2 rounded-md bg-brand-700 px-3 text-sm font-medium text-white hover:bg-brand-800">
+              <Link
+                href="/alcs/new"
+                className="inline-flex h-9 items-center gap-2 rounded-md bg-brand-700 px-3 text-sm font-medium text-white hover:bg-brand-800"
+              >
                 <Plus className="size-4" /> Add ALC
               </Link>
             )}
@@ -132,11 +148,30 @@ export function AlcTable({ canEdit, canImport }: { canEdit: boolean; canImport: 
       />
 
       {/* Summary strip */}
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
         <SummaryTile label="Active ALCs" value={meta?.totalActive} />
-        <SummaryTile label="Require review" value={meta?.requiresReview} tone="amber" onClick={() => setFilters({ review: filters.review ? "" : "true" })} active={!!filters.review} />
-        <SummaryTile label="Valid Facebook links" value={meta?.facebookStatus.VALID ?? (meta ? 0 : undefined)} suffix={meta ? `/ ${meta.totalActive}` : undefined} />
-        <SummaryTile label="Valid Instagram links" value={meta?.instagramStatus.VALID ?? (meta ? 0 : undefined)} suffix={meta ? `/ ${meta.totalActive}` : undefined} />
+        <SummaryTile
+          label="Require review"
+          value={meta?.requiresReview}
+          tone="amber"
+          onClick={() => setFilters({ review: filters.review ? "" : "true" })}
+          active={!!filters.review}
+        />
+        <SummaryTile
+          label="Valid Facebook links"
+          value={meta?.facebookStatus.VALID ?? (meta ? 0 : undefined)}
+          suffix={meta ? `/ ${meta.totalActive}` : undefined}
+        />
+        <SummaryTile
+          label="Valid Instagram links"
+          value={meta?.instagramStatus.VALID ?? (meta ? 0 : undefined)}
+          suffix={meta ? `/ ${meta.totalActive}` : undefined}
+        />
+        <SummaryTile
+          label="Valid YouTube links"
+          value={meta?.youtubeStatus?.VALID ?? (meta ? 0 : undefined)}
+          suffix={meta ? `/ ${meta.totalActive}` : undefined}
+        />
       </div>
 
       <Card>
@@ -144,21 +179,31 @@ export function AlcTable({ canEdit, canImport }: { canEdit: boolean; canImport: 
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-4">
           <div className="relative min-w-[220px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by ALC code or name" aria-label="Search ALCs" className="input pl-9" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by ALC code or name"
+              aria-label="Search ALCs"
+              className="input pl-9"
+            />
           </div>
-          <select aria-label="District" className="input w-auto" value={filters.district} onChange={(e) => setFilters({ district: e.target.value })}>
-            <option value="">All districts</option>
-            {meta?.hasUnassignedDistrict && <option value="__none__">District not set</option>}
-            {meta?.districts.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
+          {/* Only useful when there is more than one district to choose from (never for a single-district DCU). */}
+          {meta && meta.districts.length + (meta.hasUnassignedDistrict ? 1 : 0) > 1 && (
+            <select aria-label="District" className="input w-auto" value={filters.district} onChange={(e) => setFilters({ district: e.target.value })}>
+              <option value="">All districts</option>
+              {meta?.hasUnassignedDistrict && <option value="__none__">District not set</option>}
+              {meta?.districts.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          )}
           <select aria-label="Platform" className="input w-auto" value={filters.platform} onChange={(e) => setFilters({ platform: e.target.value })}>
-            <option value="">Both platforms</option>
+            <option value="">All platforms</option>
             <option value="FACEBOOK">Facebook</option>
             <option value="INSTAGRAM">Instagram</option>
+            <option value="YOUTUBE">YouTube</option>
           </select>
           <select aria-label="Link status" className="input w-auto" value={filters.linkStatus} onChange={(e) => setFilters({ linkStatus: e.target.value })}>
             <option value="">Any link status</option>
@@ -167,13 +212,23 @@ export function AlcTable({ canEdit, canImport }: { canEdit: boolean; canImport: 
             <option value="INVALID">Invalid</option>
             <option value="MISSING">Missing</option>
           </select>
-          <select aria-label="Active status" className="input w-auto" value={filters.active || "true"} onChange={(e) => setFilters({ active: e.target.value === "true" ? "" : e.target.value })}>
+          <select
+            aria-label="Active status"
+            className="input w-auto"
+            value={filters.active || "true"}
+            onChange={(e) => setFilters({ active: e.target.value === "true" ? "" : e.target.value })}
+          >
             <option value="true">Active</option>
             <option value="false">Inactive</option>
             <option value="all">All</option>
           </select>
           <label className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700">
-            <input type="checkbox" className="accent-brand-700" checked={!!filters.shared} onChange={(e) => setFilters({ shared: e.target.checked ? "true" : "" })} />
+            <input
+              type="checkbox"
+              className="accent-brand-700"
+              checked={!!filters.shared}
+              onChange={(e) => setFilters({ shared: e.target.checked ? "true" : "" })}
+            />
             Shared links
           </label>
           {hasFilters && (
@@ -209,6 +264,7 @@ export function AlcTable({ canEdit, canImport }: { canEdit: boolean; canImport: 
                   </Th>
                   <th className="px-4 py-2.5">Facebook</th>
                   <th className="px-4 py-2.5">Instagram</th>
+                  <th className="px-4 py-2.5">YouTube</th>
                   <th className="px-4 py-2.5">Review</th>
                 </tr>
               </thead>
@@ -216,7 +272,7 @@ export function AlcTable({ canEdit, canImport }: { canEdit: boolean; canImport: 
                 {loading && !data
                   ? Array.from({ length: 8 }).map((_, i) => (
                       <tr key={i}>
-                        {Array.from({ length: 6 }).map((__, j) => (
+                        {Array.from({ length: 7 }).map((__, j) => (
                           <td key={j} className="px-4 py-3">
                             <Skeleton className="h-4 w-full max-w-[140px]" />
                           </td>
@@ -243,7 +299,10 @@ export function AlcTable({ canEdit, canImport }: { canEdit: boolean; canImport: 
                         <td className="whitespace-nowrap px-4 py-3 text-slate-600">{a.district ?? <span className="text-slate-400">Not set</span>}</td>
                         <ProfileTd p={a.facebook} />
                         <ProfileTd p={a.instagram} />
-                        <td className="px-4 py-3">{a.requiresReview ? <Pill tone="amber">Required</Pill> : <span className="text-xs text-slate-400">—</span>}</td>
+                        <ProfileTd p={a.youtube ?? { url: null, status: "MISSING", shared: false, adminConfirmed: false }} />
+                        <td className="px-4 py-3">
+                          {a.requiresReview ? <Pill tone="amber">Required</Pill> : <span className="text-xs text-slate-400">—</span>}
+                        </td>
                       </tr>
                     ))}
               </tbody>
@@ -254,7 +313,10 @@ export function AlcTable({ canEdit, canImport }: { canEdit: boolean; canImport: 
                 description={hasFilters ? "Try changing or clearing the filters." : "Import the ALC Excel file to get started."}
                 action={
                   !hasFilters && canImport ? (
-                    <Link href="/imports" className="inline-flex h-9 items-center gap-2 rounded-md bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800">
+                    <Link
+                      href="/imports"
+                      className="inline-flex h-9 items-center gap-2 rounded-md bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800"
+                    >
                       <FileUp className="size-4" /> Import ALCs
                     </Link>
                   ) : undefined
@@ -263,7 +325,15 @@ export function AlcTable({ canEdit, canImport }: { canEdit: boolean; canImport: 
             )}
           </div>
         )}
-        {data && <Pagination page={data.page} totalPages={data.totalPages} total={data.total} pageSize={data.pageSize} onPage={(p) => setFilters({ page: String(p) }, false)} />}
+        {data && (
+          <Pagination
+            page={data.page}
+            totalPages={data.totalPages}
+            total={data.total}
+            pageSize={data.pageSize}
+            onPage={(p) => setFilters({ page: String(p) }, false)}
+          />
+        )}
       </Card>
     </>
   );
@@ -286,7 +356,14 @@ function ProfileTd({ p }: { p: ProfileCell }) {
         <LinkStatusBadge status={p.status} confirmed={p.adminConfirmed} />
         {p.shared && <SharedBadge />}
         {p.url && (
-          <a href={p.url} target="_blank" rel="noopener noreferrer" className="rounded p-0.5 text-slate-400 hover:text-brand-700" aria-label="Open profile in a new tab" title={p.url}>
+          <a
+            href={p.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded p-0.5 text-slate-400 hover:text-brand-700"
+            aria-label="Open profile in a new tab"
+            title={p.url}
+          >
             <ExternalLink className="size-3.5" />
           </a>
         )}
@@ -295,7 +372,21 @@ function ProfileTd({ p }: { p: ProfileCell }) {
   );
 }
 
-function SummaryTile({ label, value, suffix, tone, onClick, active }: { label: string; value?: number; suffix?: string; tone?: "amber"; onClick?: () => void; active?: boolean }) {
+function SummaryTile({
+  label,
+  value,
+  suffix,
+  tone,
+  onClick,
+  active,
+}: {
+  label: string;
+  value?: number;
+  suffix?: string;
+  tone?: "amber";
+  onClick?: () => void;
+  active?: boolean;
+}) {
   const content = (
     <>
       <p className="text-xs font-medium text-slate-500">{label}</p>

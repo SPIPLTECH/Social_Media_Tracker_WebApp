@@ -7,10 +7,9 @@ export interface AlcFormValues {
   alcCode: string;
   alcName: string;
   district: string;
-  memberName: string;
-  email: string;
   facebookUrl: string;
   instagramUrl: string;
+  youtubeUrl: string;
   reviewNotes?: string;
 }
 
@@ -23,6 +22,7 @@ export function AlcForm({
   onSubmit,
   onCancel,
   serverErrors,
+  lockDistrict = false,
 }: {
   mode: "create" | "edit";
   initial: AlcFormValues;
@@ -30,6 +30,8 @@ export function AlcForm({
   onSubmit: (values: AlcPayload) => void;
   onCancel: () => void;
   serverErrors?: Record<string, string>;
+  /** District admins with one district: the district is fixed. */
+  lockDistrict?: boolean;
 }) {
   const [v, setV] = useState<AlcFormValues>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -41,7 +43,8 @@ export function AlcForm({
     const errs: Record<string, string> = {};
     if (mode === "create" && !/^[A-Za-z0-9-]{3,20}$/.test(v.alcCode.trim())) errs.alcCode = "3-20 letters, digits or hyphens";
     if (v.alcName.trim().length < 2) errs.alcName = "ALC name is required";
-    if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) errs.email = "Enter a valid email address";
+    const linkKeys = ["facebookUrl", "instagramUrl", "youtubeUrl"] as const;
+    if (mode === "create" && !linkKeys.some((k) => (v[k] ?? "").trim())) errs.links = "Add at least one social media link";
     setErrors(errs);
     if (Object.keys(errs).length) return;
     // Send trimmed values; when editing, send only what changed so untouched links keep their source.
@@ -70,14 +73,18 @@ export function AlcForm({
       <div className="grid gap-4 sm:grid-cols-2">
         {field("alcCode", "ALC code", { disabled: mode === "edit", required: true })}
         {field("alcName", "ALC name", { required: true })}
-        {field("district", "District", { placeholder: "e.g. Nagpur" })}
-        {field("memberName", "Member name")}
-        {field("email", "Email", { type: "email" })}
+        {field("district", "District", { placeholder: "e.g. Nagpur", disabled: lockDistrict })}
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {field("facebookUrl", "Facebook profile link", { placeholder: "https://www.facebook.com/…" })}
-        {field("instagramUrl", "Instagram profile link or @username", { placeholder: "https://www.instagram.com/…" })}
-      </div>
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium text-slate-900">Social media links</legend>
+        <p className="text-xs text-slate-500">Add at least one. Missing ones can be added any time later.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field("facebookUrl", "Facebook Page link", { placeholder: "https://www.facebook.com/…" })}
+          {field("instagramUrl", "Instagram profile link or @username", { placeholder: "https://www.instagram.com/…" })}
+          {field("youtubeUrl", "YouTube channel link", { placeholder: "https://www.youtube.com/@…" })}
+        </div>
+        {allErrors.links && <p className="text-xs text-red-600">{allErrors.links}</p>}
+      </fieldset>
       {mode === "edit" && (
         <div>
           <label htmlFor="reviewNotes" className="label">

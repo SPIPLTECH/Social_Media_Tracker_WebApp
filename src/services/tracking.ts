@@ -49,7 +49,7 @@ export interface ProfileState {
   adminConfirmed?: boolean | null;
 }
 
-const noAccount = (p: ProfileState | null | undefined) => p?.status === "MISSING" && !!p?.adminConfirmed;
+const noAccount = (p: ProfileState | null | undefined) => !!p && (p.status === "MISSING" || p.status === "INVALID");
 
 /**
  * One platform on one day. Automatic evidence of a post always wins; otherwise a DCU check fills the
@@ -89,9 +89,9 @@ export function effectiveInstagramSync(meta: SyncState | null | undefined, pub: 
 const NEEDS_CHECK: DayStatus[] = ["NOT_CHECKED", "NOT_TRACKABLE"];
 const NEGATIVE: DayStatus[] = ["NOT_POSTED", "NO_POST_YET"];
 
-/** Overall row status across both platforms. */
-export function rowStatus(ig: DayStatus, fb: DayStatus): RowStatus {
-  if (ig === "POSTED" || fb === "POSTED") return "POSTED";
+/** Overall row status: posted on any platform counts; Instagram/Facebook decide "not posted" / "to check". */
+export function rowStatus(ig: DayStatus, fb: DayStatus, others: DayStatus[] = []): RowStatus {
+  if (ig === "POSTED" || fb === "POSTED" || others.includes("POSTED")) return "POSTED";
   if (NEEDS_CHECK.includes(ig) || NEEDS_CHECK.includes(fb)) return "TO_CHECK";
   if (NEGATIVE.includes(ig) || NEGATIVE.includes(fb)) return "NOT_POSTED";
   return "NO_DATA";
@@ -135,6 +135,9 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
     "facebook.url": 1,
     "facebook.status": 1,
     "facebook.adminConfirmed": 1,
+    "youtube.url": 1,
+    "youtube.status": 1,
+    youtubeSync: 1,
     instagramSync: 1,
     instagramPublicSync: 1,
     facebookSync: 1,
@@ -192,12 +195,16 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
     const fbManual = manual.get(`${id}|FACEBOOK|${query.date}`) ?? null;
     const ig = platformStatus(query.date, today, igPosts.length, igSync, igManual, a.instagram);
     const fb = platformStatus(query.date, today, fbPosts.length, fbSync, fbManual, a.facebook);
+    const ytSync = a.youtubeSync ?? null;
+    const ytPosts = postsOnDate.get(`${id}|YOUTUBE`) ?? [];
+    const ytManual = manual.get(`${id}|YOUTUBE|${query.date}`) ?? null;
+    const yt = platformStatus(query.date, today, ytPosts.length, ytSync, ytManual, a.youtube);
     return {
       _id: id,
       alcCode: a.alcCode,
       alcName: a.alcName,
       district: a.district ?? null,
-      status: rowStatus(ig.status, fb.status),
+      status: rowStatus(ig.status, fb.status, [yt.status]),
       instagram: {
         status: ig.status,
         source: ig.source,
@@ -216,15 +223,26 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
         posts: fbPosts.map(viewPost),
         sync: { status: fbSync?.status ?? "PENDING", lastSuccessAt: fbSync?.lastSuccessAt ?? null, error: fbSync?.error ?? null },
       },
+      youtube: {
+        status: yt.status,
+        source: yt.source,
+        profileUrl: a.youtube?.url ?? null,
+        manual: ytManual,
+        posts: ytPosts.map(viewPost),
+        sync: { status: ytSync?.status ?? "PENDING", lastSuccessAt: ytSync?.lastSuccessAt ?? null, error: ytSync?.error ?? null },
+      },
       week: days.map((d) => {
         const igN = counts.get(`${id}|INSTAGRAM|${d}`) ?? 0;
         const fbN = counts.get(`${id}|FACEBOOK|${d}`) ?? 0;
+        const ytN = counts.get(`${id}|YOUTUBE|${d}`) ?? 0;
         return {
           day: d,
           instagram: platformStatus(d, today, igN, igSync, manual.get(`${id}|INSTAGRAM|${d}`) ?? null, a.instagram).status,
           facebook: platformStatus(d, today, fbN, fbSync, manual.get(`${id}|FACEBOOK|${d}`) ?? null, a.facebook).status,
+          youtube: platformStatus(d, today, ytN, ytSync, manual.get(`${id}|YOUTUBE|${d}`) ?? null, a.youtube).status,
           instagramPosts: igN,
           facebookPosts: fbN,
+          youtubePosts: ytN,
         };
       }),
     };
@@ -237,6 +255,7 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
     toCheck: rows.filter((r) => r.status === "TO_CHECK").length,
     instagramPosted: rows.filter((r) => r.instagram.status === "POSTED").length,
     facebookPosted: rows.filter((r) => r.facebook.status === "POSTED").length,
+    youtubePosted: rows.filter((r) => r.youtube.status === "POSTED").length,
     totalPosts: rows.reduce(
       (n, r) => n + Math.max(r.instagram.posts.length, r.instagram.status === "POSTED" ? 1 : 0) + Math.max(r.facebook.posts.length, r.facebook.status === "POSTED" ? 1 : 0),
       0,

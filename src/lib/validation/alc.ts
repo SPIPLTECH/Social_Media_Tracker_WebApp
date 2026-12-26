@@ -30,6 +30,7 @@ export const createAlcSchema = z.object({
     .transform((v) => v ?? null),
   facebookUrl: optionalText(500),
   instagramUrl: optionalText(500),
+  youtubeUrl: optionalText(500),
 });
 
 export const updateAlcSchema = createAlcSchema

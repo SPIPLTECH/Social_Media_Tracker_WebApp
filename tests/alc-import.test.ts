@@ -39,8 +39,10 @@ describe("ALC import", () => {
     expect(analysis.summary.totalRows).toBe(46);
 
     const { batchId, summary } = await commitImport(analysis, null);
-    expect(summary).toMatchObject({ created: 46, invalidRows: 0, duplicateCodesInFile: 0, missingMemberName: 46, missingEmail: 46 });
-    expect(await ALC.countDocuments()).toBe(46);
+    expect(summary).toMatchObject({ created: 45, invalidRows: 1, duplicateCodesInFile: 0, missingMemberName: 45, missingEmail: 45 });
+    expect(await ALC.countDocuments()).toBe(45);
+    const noLink = (await ImportBatch.findById(batchId).lean())?.rows.find((r) => r.outcome === "INVALID_ROW");
+    expect(noLink?.messages[0]).toMatch(/No usable social media link/);
 
     // Original values are preserved verbatim, including the misspelled column and trailing spaces.
     const rk = await ALC.findOne({ alcCode: "14210833" }).lean();
@@ -73,12 +75,14 @@ describe("ALC import", () => {
     const analysis = await analyzeImportFile("test.csv", file, "skip");
     const { batchId, summary } = await commitImport(analysis, null);
 
-    expect(summary).toMatchObject({ totalRows: 5, created: 2, invalidRows: 2, duplicateCodesInFile: 1, missingFacebook: 1, invalidInstagram: 1 });
+    // Row 5 has neither a usable Facebook nor Instagram link, so it is not imported.
+    expect(summary).toMatchObject({ totalRows: 5, created: 1, invalidRows: 3, duplicateCodesInFile: 1 });
     const batch = await ImportBatch.findById(batchId).lean();
-    expect(batch?.rows.map((r) => r.outcome)).toEqual(["CREATED", "INVALID_ROW", "DUPLICATE_IN_FILE", "INVALID_ROW", "CREATED"]);
+    expect(batch?.rows.map((r) => r.outcome)).toEqual(["CREATED", "INVALID_ROW", "DUPLICATE_IN_FILE", "INVALID_ROW", "INVALID_ROW"]);
+    expect(batch?.rows[4].messages[0]).toMatch(/No usable social media link/);
     expect(batch?.rows[1].values).toMatchObject({ "ALC Name": "No Code Centre" });
     expect(batch?.rows[4].messages.join(" ")).toMatch(/not a valid address/);
-    expect(await ALC.countDocuments()).toBe(2);
+    expect(await ALC.countDocuments()).toBe(1);
   });
 
   it("merges a re-submitted ALC code, keeping the best link from each submission", async () => {
@@ -98,7 +102,7 @@ describe("ALC import", () => {
   });
 
   it("keeps CSV codes as text (no numeric coercion)", async () => {
-    const analysis = await analyzeImportFile("codes.csv", csv([HEADER, ["7", "", "", "00123", "Leading Zero", "", ""]]), "skip");
+    const analysis = await analyzeImportFile("codes.csv", csv([HEADER, ["7", "", "", "00123", "Leading Zero", "", "lz_ig"]]), "skip");
     await commitImport(analysis, null);
     expect(await ALC.exists({ alcCode: "00123" })).toBeTruthy();
   });
@@ -106,7 +110,7 @@ describe("ALC import", () => {
   it("skips existing ALC codes on re-import by default", async () => {
     const first = csv([HEADER, ["1", "", "", "2001", "Original Name", "https://facebook.com/one", "one"]]);
     await commitImport(await analyzeImportFile("a.csv", first, "skip"), null);
-    const second = csv([HEADER, ["1", "", "", "2001", "Changed Name", "https://facebook.com/two", "two"], ["2", "", "", "2002", "New", "", ""]]);
+    const second = csv([HEADER, ["1", "", "", "2001", "Changed Name", "https://facebook.com/two", "two"], ["2", "", "", "2002", "New", "", "new_ig"]]);
     const { summary } = await commitImport(await analyzeImportFile("b.csv", second, "skip"), null);
 
     expect(summary).toMatchObject({ created: 1, skippedExisting: 1 });
@@ -164,8 +168,8 @@ describe("ALC import", () => {
     });
 
     it("never modifies ALCs registered under another district", async () => {
-      await commitImport(await analyzeImportFile("a.csv", csv([HEADER, ["1", "", "", "7201", "Wardha Centre", "", ""]]), "skip", { district: "Wardha" }), null);
-      const file = csv([HEADER, ["1", "", "", "7201", "Hijacked", "", ""]]);
+      await commitImport(await analyzeImportFile("a.csv", csv([HEADER, ["1", "", "", "7201", "Wardha Centre", "", "wardha_ig"]]), "skip", { district: "Wardha" }), null);
+      const file = csv([HEADER, ["1", "", "", "7201", "Hijacked", "", "hijack_ig"]]);
       const analysis = await analyzeImportFile("dcu.csv", file, "update", dcu);
       expect(analysis.rows[0].outcome).toBe("OTHER_DISTRICT");
       const { summary } = await commitImport(analysis, null);
@@ -174,10 +178,36 @@ describe("ALC import", () => {
     });
 
     it("super admin district only fills rows without one in the file", async () => {
-      const file = csv([[...HEADER, "District"], ["1", "", "", "7301", "A", "", "", "Wardha"], ["2", "", "", "7302", "B", "", "", ""]]);
+      const file = csv([[...HEADER, "District"], ["1", "", "", "7301", "A", "", "a_ig", "Wardha"], ["2", "", "", "7302", "B", "", "b_ig", ""]]);
       await commitImport(await analyzeImportFile("s.csv", file, "skip", { district: "Nagpur" }), null);
       expect(Object.fromEntries((await ALC.find().lean()).map((a) => [a.alcCode, a.district]))).toEqual({ "7301": "Wardha", "7302": "Nagpur" });
     });
+  });
+
+  it("imports centres with only some platforms and reads the YouTube column", async () => {
+    const header = ["ALC Code", "ALC Name", "Facebook Link", "Instagram Link", "YouTube Channel"];
+    const file = csv([
+      header,
+      ["8101", "Only YouTube", "", "", "https://youtube.com/@padmavati_infotech?si=lp5haicjjKURQMAv"],
+      ["8102", "Only Instagram", "", "only_ig", ""],
+      ["8103", "No links", "", "", ""],
+    ]);
+    const analysis = await analyzeImportFile("partial.csv", file, "skip");
+    expect(analysis.columnMapping).toMatchObject({ youtube: "YouTube Channel" });
+    const { summary } = await commitImport(analysis, null);
+    expect(summary).toMatchObject({ created: 2, invalidRows: 1, youtubeLinks: 1 });
+    expect(analysis.rows[0].requiresReview).toBe(false);
+    const yt = await ALC.findOne({ alcCode: "8101" }).lean();
+    expect(yt?.youtube).toMatchObject({ url: "https://www.youtube.com/@padmavati_infotech", handle: "padmavati_infotech", status: "VALID" });
+    expect(yt?.facebook?.status).toBe("MISSING");
+    expect((await ALC.findOne({ alcCode: "8102" }).lean())?.instagram?.handle).toBe("only_ig");
+
+    // Update mode: an empty YouTube cell keeps the existing link, a new Instagram value is added.
+    const again = csv([header, ["8101", "Only YouTube", "", "new_handle", ""]]);
+    await commitImport(await analyzeImportFile("again.csv", again, "update"), null);
+    const after = await ALC.findOne({ alcCode: "8101" }).lean();
+    expect(after?.youtube?.url).toBe("https://www.youtube.com/@padmavati_infotech");
+    expect(after?.instagram?.handle).toBe("new_handle");
   });
 
   it("rejects files without the required columns or with the wrong type", async () => {

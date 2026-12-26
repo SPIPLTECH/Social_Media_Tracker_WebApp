@@ -34,6 +34,8 @@ interface Detail {
     reviewNotes: string | null;
     facebook: Profile;
     instagram: Profile;
+    youtube?: Profile;
+    youtubeSync?: { status: string; lastSuccessAt: string | null; error: string | null; channelTitle: string | null; subscriberCount: number | null };
     instagramSync?: { status: string; lastSuccessAt: string | null; lastCheckedAt: string | null; error: string | null; followersCount: number | null; mediaCount: number | null; accountName: string | null };
     originalImport: { fileName: string; rowNumber: number; importedAt: string; batchId: string; values: Record<string, string | null> } | null;
     createdAt: string;
@@ -151,10 +153,9 @@ export function AlcDetail({ id, canEdit }: { id: string; canEdit: boolean }) {
                 alcCode: alc.alcCode,
                 alcName: alc.alcName,
                 district: alc.district ?? "",
-                memberName: alc.memberName ?? "",
-                email: alc.email ?? "",
                 facebookUrl: alc.facebook.url ?? alc.facebook.raw ?? "",
                 instagramUrl: alc.instagram.url ?? alc.instagram.raw ?? "",
+                youtubeUrl: alc.youtube?.url ?? alc.youtube?.raw ?? "",
                 reviewNotes: alc.reviewNotes ?? "",
               }}
               submitting={busy === "save"}
@@ -171,8 +172,6 @@ export function AlcDetail({ id, canEdit }: { id: string; canEdit: boolean }) {
               <Row label="ALC code" value={<span className="font-mono">{alc.alcCode}</span>} />
               <Row label="ALC name" value={alc.alcName} />
               <Row label="District" value={alc.district} />
-              <Row label="Member name" value={alc.memberName} />
-              <Row label="Email" value={alc.email} />
               <Row label="Original Excel ID" value={alc.originalExcelId} />
               {alc.reviewNotes && <Row label="Review notes" value={<span className="whitespace-pre-line">{alc.reviewNotes}</span>} />}
               <Row label="Last updated" value={fmtDate(alc.updatedAt)} />
@@ -195,6 +194,7 @@ export function AlcDetail({ id, canEdit }: { id: string; canEdit: boolean }) {
               busy={busy === "ig"}
               onConfirm={(v) => patch({ confirmInstagram: v }, "ig", v ? "Instagram link confirmed" : "Confirmation removed")}
             />
+            <OtherLinks alc={alc} />
           </div>
         </div>
       )}
@@ -436,6 +436,42 @@ function ProfileCard({
           </div>
         )}
       </div>
+    </Card>
+  );
+}
+
+/** The YouTube channel link and its automatic tracking state. */
+function OtherLinks({ alc }: { alc: Detail["alc"] }) {
+  const rows: { label: string; profile?: Profile; note: string }[] = [
+    {
+      label: "YouTube channel",
+      profile: alc.youtube,
+      note:
+        alc.youtubeSync?.status === "OK"
+          ? `Tracked automatically${alc.youtubeSync.channelTitle ? ` · ${alc.youtubeSync.channelTitle}` : ""}`
+          : alc.youtubeSync?.error ?? "Tracked automatically (YouTube Data API)",
+    },
+  ];
+  return (
+    <Card>
+      <CardHeader title="YouTube" description="Add or change the channel link with Edit." />
+      <ul className="divide-y divide-slate-100 text-sm">
+        {rows.map((r) => (
+          <li key={r.label} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+            <div className="min-w-0">
+              <p className="font-medium text-slate-900">{r.label}</p>
+              <p className="text-xs text-slate-500">{r.profile?.url ? r.note : "Not added"}</p>
+            </div>
+            {r.profile?.url ? (
+              <a href={r.profile.url} target="_blank" rel="noopener noreferrer" className="max-w-full truncate text-sm text-brand-700 hover:underline">
+                {r.profile.url.replace(/^https?:\/\//, "")}
+              </a>
+            ) : r.profile?.raw ? (
+              <span className="text-xs text-amber-700">Link not recognised: {r.profile.raw}</span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

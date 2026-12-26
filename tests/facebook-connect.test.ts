@@ -40,6 +40,18 @@ afterAll(async () => {
   await disconnectDB();
 });
 
+/** Fake Graph API where me/accounts is empty (Page managed through a Business portfolio). */
+function fakeBusinessPageOAuth(pageId: string, name: string) {
+  return (async (input: string | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/oauth/access_token")) return Response.json({ access_token: url.searchParams.get("grant_type") ? "long-user-token" : "short-user-token" });
+    if (url.pathname.endsWith("/me/accounts")) return Response.json({ data: [] });
+    if (url.pathname.endsWith("/debug_token")) return Response.json({ data: { granular_scopes: [{ scope: "pages_show_list", target_ids: [pageId] }, { scope: "pages_read_engagement", target_ids: [pageId] }] } });
+    if (url.pathname.endsWith(`/${pageId}`)) return Response.json({ id: pageId, name, access_token: `page-token-${pageId}` });
+    return Response.json({ error: { message: "unexpected" } }, { status: 400 });
+  }) as typeof fetch;
+}
+
 describe("secret box", () => {
   it("encrypts tokens and rejects tampered signatures", () => {
     const box = encryptSecret("EAAB-secret");
@@ -86,10 +98,26 @@ describe("Connect Facebook Page", () => {
     expect((await ALC.findById(alc._id).lean())?.facebookConnection?.tokenEnc).toBeUndefined();
   });
 
-  it("refuses a Page that does not match the ALC's link", async () => {
+  it("uses the single Page chosen in Facebook's dialog even if its id differs from the link (new Pages)", async () => {
+    // New-style Page: link shows the profile id, Meta returns the Page id.
+    const alc = await ALC.create({ alcCode: "14210050", alcName: "New Page", district: "Nagpur", facebook: { url: "https://www.facebook.com/profile.php?id=61596453201431", status: "VALID" } });
+    const r = await connectAlcPage(String(alc._id), "auth-code", cfg, fakeOAuth([{ id: "1355702270968127", name: "CourseRanger" }]).impl);
+    expect(r).toMatchObject({ ok: true, pageName: "CourseRanger" });
+    expect((await ALC.findById(alc._id).lean())?.facebookConnection?.pageId).toBe("1355702270968127");
+  });
+
+  it("finds a Page managed through a Business portfolio (not listed by me/accounts)", async () => {
+    const alc = await ALC.create({ alcCode: "14210051", alcName: "Business Page", district: "Nagpur", facebook: { url: "https://www.facebook.com/profile.php?id=61596453201431", status: "VALID" } });
+    const r = await connectAlcPage(String(alc._id), "auth-code", cfg, fakeBusinessPageOAuth("1355702270968127", "CourseRanger"));
+    expect(r).toMatchObject({ ok: true, pageName: "CourseRanger" });
+    const saved = await ALC.findById(alc._id).select("+facebookConnection.tokenEnc").lean();
+    expect(decryptSecret(saved!.facebookConnection!.tokenEnc!)).toBe("page-token-1355702270968127");
+  });
+
+  it("refuses several Pages when none matches the ALC's link", async () => {
     const alc = await ALC.create({ alcCode: "14210048", alcName: "X", district: "Nagpur", facebook: { url: "https://www.facebook.com/realpage", status: "VALID" } });
-    const r = await connectAlcPage(String(alc._id), "auth-code", cfg, fakeOAuth([{ id: "5", name: "Wrong Page", username: "wrongpage" }]).impl);
-    expect(r).toMatchObject({ ok: false, reason: "NO_MATCH", pages: ["Wrong Page"] });
+    const r = await connectAlcPage(String(alc._id), "auth-code", cfg, fakeOAuth([{ id: "5", name: "Wrong Page", username: "wrongpage" }, { id: "6", name: "Other Page" }]).impl);
+    expect(r).toMatchObject({ ok: false, reason: "NO_MATCH", pages: ["Wrong Page", "Other Page"] });
     expect((await ALC.findById(alc._id).lean())?.facebookConnection?.status ?? null).toBeNull();
   });
 

@@ -20,6 +20,7 @@ export interface ImportSummaryData {
   instagramNeedsReview: number;
   missingFacebook: number;
   missingInstagram: number;
+  youtubeLinks?: number;
   missingMemberName: number;
   missingEmail: number;
   missingDistrict: number;
@@ -70,6 +71,7 @@ const FIELD_LABELS: Record<string, string> = {
   email: "Email",
   facebook: "Facebook link",
   instagram: "Instagram link",
+  youtube: "YouTube channel",
 };
 
 export function ImportReport({ report, preview }: { report: ImportReportData; preview: boolean }) {
@@ -130,9 +132,8 @@ export function ImportReport({ report, preview }: { report: ImportReportData; pr
           <CardHeader title="Missing information" description="Fields empty in the source file." />
           <dl className="divide-y divide-slate-100 text-sm tabular-nums">
             {[
-              ["Member name", s.missingMemberName],
-              ["Email (blank or 'anonymous')", s.missingEmail],
               ["District", s.missingDistrict],
+              ["YouTube links found", s.youtubeLinks ?? 0],
             ].map(([label, n]) => (
               <div key={label} className="flex justify-between px-5 py-2">
                 <dt className="text-slate-600">{label}</dt>

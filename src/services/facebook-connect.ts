@@ -72,7 +72,28 @@ export async function pagesFromCode(cfg: ConnectConfig, code: string, fetchImpl:
     fetchImpl,
   );
   const pages = await graph<{ data?: ConnectedPage[] }>(cfg, "me/accounts", { fields: "id,name,username,access_token", limit: "100", access_token: long.access_token }, fetchImpl);
-  return (pages.data ?? []).filter((p) => p.id && p.access_token);
+  const listed = (pages.data ?? []).filter((p) => p.id && p.access_token);
+  if (listed.length) return listed;
+
+  // Pages managed through a Business portfolio (not a direct Page role) are not listed by me/accounts.
+  // The token itself says which Pages were chosen in the dialog (granular scopes); fetch those directly.
+  const debug = await graph<{ data?: { granular_scopes?: { scope: string; target_ids?: string[] }[] } }>(
+    cfg,
+    "debug_token",
+    { input_token: long.access_token, access_token: `${cfg.appId}|${cfg.appSecret}` },
+    fetchImpl,
+  );
+  const ids = new Set((debug.data?.granular_scopes ?? []).filter((g) => g.scope === "pages_show_list" || g.scope === "pages_read_engagement").flatMap((g) => g.target_ids ?? []));
+  const found: ConnectedPage[] = [];
+  for (const id of ids) {
+    try {
+      const p = await graph<ConnectedPage>(cfg, id, { fields: "id,name,username,access_token", access_token: long.access_token }, fetchImpl);
+      if (p.id && p.access_token) found.push(p);
+    } catch {
+      // the user can see this Page but cannot get its token; skip it
+    }
+  }
+  return found;
 }
 
 /** The Page that matches the ALC's registered Facebook link (by Page id or username), or null. */
@@ -91,7 +112,11 @@ export async function connectAlcPage(alcId: string, code: string, cfg: ConnectCo
   if (!alc) return { ok: false, reason: "ALC_NOT_FOUND" };
   const pages = await pagesFromCode(cfg, code, fetchImpl);
   if (!pages.length) return { ok: false, reason: "NO_PAGES", alcCode: alc.alcCode };
-  const page = matchPage(pages, [alc.facebook?.url, alc.facebook?.resolvedUrl]);
+  // New-style Pages show a profile id in their link (profile.php?id=...) that differs from the Page id Meta
+  // returns, so a link match is not always possible. If the centre chose exactly one Page in Facebook's
+  // dialog, that Page is used; with several Pages one must match the registered link.
+  const matched = matchPage(pages, [alc.facebook?.url, alc.facebook?.resolvedUrl]);
+  const page = matched ?? (pages.length === 1 ? pages[0] : null);
   if (!page) return { ok: false, reason: "NO_MATCH", pages: pages.map((p) => p.name), alcCode: alc.alcCode };
 
   await ALC.updateOne(
@@ -104,6 +129,6 @@ export async function connectAlcPage(alcId: string, code: string, cfg: ConnectCo
       },
     },
   );
-  await logAudit({ action: "ALC_UPDATED", actorEmail: "facebook-connect", entityType: "ALC", entityId: new Types.ObjectId(alcId), metadata: { alcCode: alc.alcCode, facebookPage: page.name } });
+  await logAudit({ action: "ALC_UPDATED", actorEmail: "facebook-connect", entityType: "ALC", entityId: new Types.ObjectId(alcId), metadata: { alcCode: alc.alcCode, facebookPage: page.name, facebookPageId: page.id, matchedRegisteredLink: !!matched } });
   return { ok: true, pageName: page.name, alcCode: alc.alcCode };
 }

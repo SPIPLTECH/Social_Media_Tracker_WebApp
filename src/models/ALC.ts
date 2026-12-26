@@ -70,6 +70,21 @@ const PublicSyncSchema = new Schema(
   { _id: false },
 );
 
+/** Result of the latest YouTube Data API check of the ALC's channel. */
+const YoutubeSyncSchema = new Schema(
+  {
+    status: { type: String, enum: ["PENDING", "OK", "NO_DATA", "ERROR"], default: "PENDING" },
+    lastCheckedAt: { type: Date, default: null },
+    lastSuccessAt: { type: Date, default: null },
+    error: { type: String, default: null },
+    /** Resolved channel id (UC...) and its uploads playlist, so each check costs one API unit. */
+    channelId: { type: String, default: null },
+    channelTitle: { type: String, default: null },
+    subscriberCount: { type: Number, default: null },
+  },
+  { _id: false },
+);
+
 /**
  * Facebook Page connected by the centre itself through "Connect Facebook Page" (Facebook Login).
  * The Page access token is stored encrypted and never selected by default.
@@ -102,12 +117,14 @@ const ALCSchema = new Schema(
     email: { type: String, default: null, trim: true, lowercase: true, maxlength: 200 },
     facebook: { type: SocialProfileSchema, default: () => ({}) },
     instagram: { type: SocialProfileSchema, default: () => ({}) },
+    youtube: { type: SocialProfileSchema, default: () => ({}) },
     instagramSync: { type: InstagramSyncSchema, default: () => ({}) },
     /** Instagram via public-data provider, used only when Meta's API cannot see the account. */
     instagramPublicSync: { type: PublicSyncSchema, default: () => ({}) },
     /** Facebook via public-data provider (Meta's API gives no access to other people's Facebook). */
     facebookSync: { type: PublicSyncSchema, default: () => ({}) },
     facebookConnection: { type: FacebookConnectionSchema, default: () => ({}) },
+    youtubeSync: { type: YoutubeSyncSchema, default: () => ({}) },
     /** SHA-256 hash of the member submission token (Phase 3). The token itself is never stored. */
     submissionTokenHash: { type: String, default: null, select: false },
     submissionTokenCreatedAt: { type: Date, default: null },

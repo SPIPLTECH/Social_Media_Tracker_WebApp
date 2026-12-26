@@ -7,6 +7,7 @@ export const metadata: Metadata = { title: "Add ALC" };
 
 export default async function NewAlcPage() {
   const admin = await getCurrentAdmin();
-  if (admin?.role !== "SUPER_ADMIN") redirect("/alcs");
-  return <NewAlc />;
+  if (!admin) redirect("/login");
+  const single = admin.role !== "SUPER_ADMIN" && admin.assignedDistricts.length === 1 ? admin.assignedDistricts[0] : null;
+  return <NewAlc defaultDistrict={single ?? ""} lockDistrict={!!single} />;
 }

@@ -5,6 +5,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 
 export const INDIGO = "#5146e5";
 export const SKY = "#1ea5f5";
+export const ROSE = "#e11d48";
 
 const shortDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -33,6 +34,7 @@ export interface ActivityPoint {
   day: string;
   instagram: number;
   facebook: number;
+  youtube?: number;
 }
 
 const RANGES = [
@@ -61,6 +63,7 @@ export function ActivityChart({ data, title = "ALCs posted per day", height = 24
   const [range, setRange] = useState(14);
   const id = useId().replace(/:/g, "");
   const shown = data.slice(-range);
+  const hasYoutube = data.some((d) => (d.youtube ?? 0) > 0);
 
   return (
     <section className="glass rounded-2xl p-5">
@@ -76,6 +79,12 @@ export function ActivityChart({ data, title = "ALCs posted per day", height = 24
               <span className="size-2.5 rounded-full" style={{ background: SKY }} aria-hidden />
               Facebook
             </span>
+            {hasYoutube && (
+              <span className="flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full" style={{ background: ROSE }} aria-hidden />
+                YouTube
+              </span>
+            )}
           </div>
         </div>
         <div className="flex gap-4" role="tablist" aria-label="Chart range">
@@ -106,6 +115,10 @@ export function ActivityChart({ data, title = "ALCs posted per day", height = 24
                 <stop offset="0%" stopColor={SKY} stopOpacity={0.22} />
                 <stop offset="100%" stopColor={SKY} stopOpacity={0} />
               </linearGradient>
+              <linearGradient id={`yt-${id}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={ROSE} stopOpacity={0.18} />
+                <stop offset="100%" stopColor={ROSE} stopOpacity={0} />
+              </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke="#e5e7f1" strokeDasharray="4 4" />
             <XAxis dataKey="day" tickFormatter={shortDay} tick={{ fill: "#757993", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={16} />
@@ -131,6 +144,18 @@ export function ActivityChart({ data, title = "ALCs posted per day", height = 24
               dot={{ r: 3, fill: SKY, strokeWidth: 0 }}
               activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }}
             />
+            {hasYoutube && (
+              <Area
+                name="YouTube"
+                type="monotone"
+                dataKey="youtube"
+                stroke={ROSE}
+                strokeWidth={2.5}
+                fill={`url(#yt-${id})`}
+                dot={{ r: 3, fill: ROSE, strokeWidth: 0 }}
+                activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }}
+              />
+            )}
           </AreaChart>
         </ResponsiveContainer>
       </div>

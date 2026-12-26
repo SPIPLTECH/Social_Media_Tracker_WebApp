@@ -1,13 +1,29 @@
 /**
- * Normalisation and classification of Facebook / Instagram profile links supplied by ALCs.
+ * Normalisation and classification of the social links supplied by ALCs: Facebook, Instagram
+ * and YouTube channel.
  *
  * Pure string analysis only - no network requests. Share links (facebook.com/share/...) and
  * similar redirects cannot be resolved without visiting Meta, so they are flagged for admin
  * review instead of being guessed.
  */
 
-export const PLATFORMS = ["FACEBOOK", "INSTAGRAM"] as const;
+export const PLATFORMS = ["FACEBOOK", "INSTAGRAM", "YOUTUBE"] as const;
 export type Platform = (typeof PLATFORMS)[number];
+
+/** ALC document field that holds each platform's link. */
+export const PLATFORM_FIELD = {
+  FACEBOOK: "facebook",
+  INSTAGRAM: "instagram",
+  YOUTUBE: "youtube",
+} as const satisfies Record<Platform, string>;
+export type ProfileField = (typeof PLATFORM_FIELD)[Platform];
+export const PROFILE_FIELDS = Object.values(PLATFORM_FIELD) as ProfileField[];
+
+export const PLATFORM_LABEL: Record<Platform, string> = {
+  FACEBOOK: "Facebook",
+  INSTAGRAM: "Instagram",
+  YOUTUBE: "YouTube",
+};
 
 export const LINK_STATUSES = ["VALID", "NEEDS_REVIEW", "INVALID", "MISSING"] as const;
 export type LinkStatus = (typeof LINK_STATUSES)[number];
@@ -27,6 +43,7 @@ export const LINK_ISSUES = {
   POST_OR_REEL_LINK: { severity: "review", label: "Link points to a post/reel/video, not a profile" },
   MULTIPLE_LINKS: { severity: "review", label: "More than one link provided - first one used" },
   GROUP_LINK: { severity: "review", label: "Link points to a group, not a page/profile" },
+  CUSTOM_URL: { severity: "review", label: "Old-style custom channel URL - add the @handle or /channel/ link" },
   TRACKING_PARAMS_REMOVED: { severity: "info", label: "Tracking parameters removed" },
 } as const;
 
@@ -287,9 +304,75 @@ export function normalizeInstagramLink(value: unknown): NormalizedLink {
   return result(raw, { ...primary, issues, alternateUrls: alternates });
 }
 
-export function normalizeLink(platform: Platform, value: unknown): NormalizedLink {
-  return platform === "FACEBOOK" ? normalizeFacebookLink(value) : normalizeInstagramLink(value);
+/* ─────────────────────────── YouTube ─────────────────────────── */
+
+const YT_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"]);
+const YT_HANDLE_RE = /^[A-Za-z0-9._\-]{3,30}$/;
+const YT_CHANNEL_ID_RE = /^UC[A-Za-z0-9_-]{22}$/;
+const YT_URL_RE = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be)\/[^\s"'<>]*/gi;
+
+function ytHandle(handle: string, issues: LinkIssue[]): Omit<NormalizedLink, "raw" | "status" | "alternateUrls"> {
+  return { url: `https://www.youtube.com/@${handle}`, handle, dedupeKey: `yt:handle:${handle.toLowerCase()}`, issues };
 }
+
+function analyseYoutubeUrl(u: URL): Omit<NormalizedLink, "raw" | "status" | "alternateUrls"> {
+  const issues: LinkIssue[] = [];
+  const host = u.hostname.toLowerCase();
+  if (!YT_HOSTS.has(host)) return { url: null, handle: null, dedupeKey: null, issues: ["WRONG_PLATFORM"] };
+  if (u.search) issues.push("TRACKING_PARAMS_REMOVED");
+  const segs = splitPath(u);
+  const first = segs[0] ?? "";
+  if (host === "youtu.be" || ["watch", "shorts", "live", "embed", "playlist"].includes(first.toLowerCase())) {
+    return { url: null, handle: null, dedupeKey: null, issues: [...issues, "POST_OR_REEL_LINK"] };
+  }
+  if (first.startsWith("@")) {
+    const handle = first.slice(1);
+    if (!YT_HANDLE_RE.test(handle)) return { url: null, handle: null, dedupeKey: null, issues: ["NOT_A_PROFILE"] };
+    return ytHandle(handle, segs.length > 1 ? [...issues, "TRACKING_PARAMS_REMOVED"] : issues);
+  }
+  if (first.toLowerCase() === "channel" && segs[1] && YT_CHANNEL_ID_RE.test(segs[1])) {
+    return { url: `https://www.youtube.com/channel/${segs[1]}`, handle: null, dedupeKey: `yt:id:${segs[1]}`, issues };
+  }
+  if ((first.toLowerCase() === "c" || first.toLowerCase() === "user") && segs[1]) {
+    const kind = first.toLowerCase();
+    return { url: `https://www.youtube.com/${kind}/${segs[1]}`, handle: null, dedupeKey: `yt:${kind}:${segs[1].toLowerCase()}`, issues: [...issues, "CUSTOM_URL"] };
+  }
+  return { url: null, handle: null, dedupeKey: null, issues: ["NOT_A_PROFILE"] };
+}
+
+export function normalizeYoutubeLink(value: unknown): NormalizedLink {
+  const raw = cleanRaw(value);
+  if (!raw) return result(raw, { issues: ["MISSING"] });
+  if (PLACEHOLDERS.has(raw.toLowerCase())) return result(raw, { issues: ["PLACEHOLDER"] });
+  if (EMAIL_RE.test(raw)) return result(raw, { issues: ["EMAIL_ADDRESS"] });
+  const urls = (raw.match(YT_URL_RE) ?? raw.match(ANY_URL_RE) ?? []).map((x) => x.trim());
+  if (urls.length === 0) {
+    const candidate = raw.replace(/^@/, "").trim();
+    if (raw.startsWith("@") && YT_HANDLE_RE.test(candidate)) return result(raw, ytHandle(candidate, ["USERNAME_ONLY"]));
+    if (YT_CHANNEL_ID_RE.test(candidate)) return result(raw, { url: `https://www.youtube.com/channel/${candidate}`, dedupeKey: `yt:id:${candidate}`, issues: [] });
+    return result(raw, { issues: [/\s/.test(candidate) ? "PLAIN_TEXT" : "NOT_A_PROFILE"] });
+  }
+  const parsed = urls.map(toUrl).filter((x): x is URL => x !== null);
+  const ytUrls = parsed.filter((x) => YT_HOSTS.has(x.hostname.toLowerCase()));
+  if (ytUrls.length === 0) return result(raw, { issues: [parsed.length ? "WRONG_PLATFORM" : "NOT_A_PROFILE"] });
+  const primary = analyseYoutubeUrl(ytUrls[0]);
+  const alternates = ytUrls.slice(1).map((x) => analyseYoutubeUrl(x).url).filter((x): x is string => !!x);
+  return result(raw, { ...primary, issues: [...primary.issues, ...(alternates.length ? (["MULTIPLE_LINKS"] as LinkIssue[]) : [])], alternateUrls: alternates });
+}
+
+export function normalizeLink(platform: Platform, value: unknown): NormalizedLink {
+  switch (platform) {
+    case "FACEBOOK":
+      return normalizeFacebookLink(value);
+    case "INSTAGRAM":
+      return normalizeInstagramLink(value);
+    case "YOUTUBE":
+      return normalizeYoutubeLink(value);
+  }
+}
+
+/** A link we can store and track (not missing, not a placeholder, not unusable text). */
+export const isUsableLink = (l: NormalizedLink) => !!l.url && l.status !== "INVALID" && l.status !== "MISSING";
 
 export function describeIssue(issue: LinkIssue): string {
   return LINK_ISSUES[issue]?.label ?? issue;

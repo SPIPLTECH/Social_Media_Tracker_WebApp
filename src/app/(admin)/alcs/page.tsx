@@ -9,7 +9,7 @@ export default async function AlcsPage() {
   const admin = await getCurrentAdmin();
   return (
     <Suspense>
-      <AlcTable canEdit={admin?.role === "SUPER_ADMIN"} canImport={!!admin} />
+      <AlcTable canEdit={!!admin} canImport={!!admin} />
     </Suspense>
   );
 }

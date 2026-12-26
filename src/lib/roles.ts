@@ -29,7 +29,7 @@ const PUBLIC_NAV: NavItem[] = [{ href: "/login", label: "Log in" }];
 
 const DCU_NAV: NavItem[] = [
   { href: "/dcu", label: "Dashboard" },
-  { href: "/tracking", label: "Calendar" },
+  { href: "/tracking", label: "Daily Tracking" },
   { href: "/alcs", label: "ALCs" },
   { href: "/imports", label: "Upload list" },
 ];
@@ -39,7 +39,7 @@ const REGIONAL_NAV: NavItem[] = [
   { href: "/dcu", label: "Dashboard" },
   { href: "/overview", label: "Districts" },
   { href: "/status", label: "Daily Status" },
-  { href: "/tracking", label: "Calendar" },
+  { href: "/tracking", label: "Daily Tracking" },
   { href: "/alcs", label: "ALCs" },
   { href: "/imports", label: "Upload list" },
 ];
