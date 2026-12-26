@@ -10,8 +10,7 @@ import { runInstagramSync } from "@/services/instagram-sync";
 import { getDailyTracking } from "@/services/tracking";
 import { istDay } from "@/lib/dates";
 
-// These tests cover counting/scheduling; the campaign hashtag rule is tested in campaign.test.ts.
-process.env.CAMPAIGN_HASHTAGS = "NONE";
+delete process.env.CAMPAIGN_HASHTAGS; // hashtag rule off (default); tested in campaign.test.ts
 const TEST_URI = process.env.MONGODB_URI_TEST ?? "mongodb://127.0.0.1:27017/alc_tracking_test";
 const cfg: MetaConfig = { token: "test-token", igUserId: "17841400000000000", version: "v23.0", appSecret: "app-secret" };
 

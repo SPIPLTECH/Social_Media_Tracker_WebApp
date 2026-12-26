@@ -1,19 +1,15 @@
 /**
- * Campaign hashtag rule: a post counts as "Posted" only when its text (Instagram/Facebook caption,
- * YouTube title or description) has at least one campaign hashtag. Any one, two or all of them is fine;
- * case does not matter (#missionaiready = #MissionAIReady).
+ * Optional campaign hashtag rule - OFF by default: every post counts as "Posted".
  *
- * CAMPAIGN_HASHTAGS overrides the list (comma separated, with or without "#"); "NONE" counts every post.
- * The result is stored on each post (`campaign`) when it is synced, so a change applies to posts
- * synced afterwards (and to older ones after `npm run backfill:campaign`).
+ * Setting CAMPAIGN_HASHTAGS (comma separated, with or without "#", e.g.
+ * "AISobatShikuya,VidarbhaAIAwareness,MissionAIReady") switches it on: a post then counts only when its
+ * text (Instagram/Facebook caption, YouTube title or description) has at least one of them, in any case.
+ * The flag is stored on each post (`campaign`) when it is synced; `npm run backfill:campaign` updates older posts.
  */
-
-export const DEFAULT_CAMPAIGN_HASHTAGS = ["AISobatShikuya", "VidarbhaAIAwareness", "MissionAIReady"];
 
 export function campaignHashtags(): string[] {
   const raw = process.env.CAMPAIGN_HASHTAGS?.trim();
-  if (!raw) return DEFAULT_CAMPAIGN_HASHTAGS;
-  if (raw.toUpperCase() === "NONE") return [];
+  if (!raw || raw.toUpperCase() === "NONE") return [];
   return raw
     .split(",")
     .map((t) => t.trim().replace(/^#/, ""))

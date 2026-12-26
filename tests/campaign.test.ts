@@ -35,12 +35,12 @@ const makeAlc = (code: string, handle: string) =>
 
 beforeAll(async () => {
   if (!/test/i.test(TEST_URI)) throw new Error("Refusing to run: test database name must contain 'test'");
-  delete process.env.CAMPAIGN_HASHTAGS; // default campaign hashtags
+  process.env.CAMPAIGN_HASHTAGS = "AISobatShikuya,VidarbhaAIAwareness,MissionAIReady";
   await connectDB(TEST_URI);
   await Promise.all([ALC.syncIndexes(), SocialPost.syncIndexes(), SyncRun.syncIndexes(), ManualCheck.syncIndexes()]);
 });
 beforeEach(async () => {
-  delete process.env.CAMPAIGN_HASHTAGS;
+  process.env.CAMPAIGN_HASHTAGS = "AISobatShikuya,VidarbhaAIAwareness,MissionAIReady";
   await Promise.all([ALC.deleteMany({}), SocialPost.deleteMany({}), SyncRun.deleteMany({}), ManualCheck.deleteMany({})]);
 });
 afterAll(async () => {
@@ -65,7 +65,9 @@ describe("campaign hashtags", () => {
     expect(isCampaignPost("#Mission AIReady")).toBe(false);
   });
 
-  it("can be switched off or changed with CAMPAIGN_HASHTAGS", () => {
+  it("is off unless CAMPAIGN_HASHTAGS is set, and the list can be changed", () => {
+    delete process.env.CAMPAIGN_HASHTAGS;
+    expect(isCampaignPost("anything")).toBe(true);
     process.env.CAMPAIGN_HASHTAGS = "NONE";
     expect(isCampaignPost("anything")).toBe(true);
     process.env.CAMPAIGN_HASHTAGS = "#NewTag, Other";
