@@ -71,7 +71,7 @@ export function AppFrame({ user, children }: { user: NavUser | null; children: R
   if (!user) {
     return (
       <div className="min-h-screen">
-        <header className="sticky top-0 z-40 px-3 pt-3 sm:px-6">
+        <header className="sticky top-0 z-40 bg-[#eef0ff]/85 px-3 py-3 backdrop-blur-md sm:px-6">
           <div className="glass mx-auto flex h-14 max-w-6xl items-center rounded-2xl px-3 sm:px-4">
             <Logo href="/" />
             {pathname !== "/login" && (
@@ -146,7 +146,8 @@ export function AppFrame({ user, children }: { user: NavUser | null; children: R
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-40 px-3 pt-3">
+      {/* Solid band (incl. the gap around the bar) so page content never shows above/behind the nav while scrolling. */}
+      <header className="sticky top-0 z-40 bg-[#eef0ff]/85 px-3 py-3 backdrop-blur-md">
         <div className="glass flex h-14 items-center gap-2 rounded-2xl px-3">
           <button onClick={() => setOpen(true)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Open navigation">
             <Menu className="size-5" />
@@ -164,7 +165,7 @@ export function AppFrame({ user, children }: { user: NavUser | null; children: R
       </header>
 
       <div className="flex">
-        <aside className="sticky top-[4.25rem] hidden h-[calc(100vh-5rem)] w-60 shrink-0 p-3 pr-0 lg:block"><div className="glass h-full rounded-2xl">{sidebar}</div></aside>
+        <aside className="sticky top-20 hidden h-[calc(100vh-5rem)] w-60 shrink-0 p-3 pr-0 pt-0 lg:block"><div className="glass h-full rounded-2xl">{sidebar}</div></aside>
 
         {open && (
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
