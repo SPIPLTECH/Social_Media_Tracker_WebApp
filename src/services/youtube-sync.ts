@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import { ALC } from "@/models/ALC";
 import { SocialPost } from "@/models/SocialPost";
 import { istDay } from "@/lib/dates";
+import { campaignPostFilter, isCampaignPost } from "@/lib/campaign";
 
 /**
  * YouTube channels through Google's official YouTube Data API v3 (free daily quota: 10,000 units).
@@ -76,7 +77,7 @@ export async function runYoutubeSync(opts: YoutubeSyncOptions = {}) {
   const pending = opts.minIntervalMinutes ?? Math.min(recheck, Number(process.env.YOUTUBE_PENDING_RECHECK_MINUTES) || 60);
   const cutoff = new Date(Date.now() - recheck * 60_000);
   const pendingCutoff = new Date(Date.now() - pending * 60_000);
-  const postedToday = await SocialPost.distinct("alcId", { platform: "YOUTUBE", publishedDate: istDay() });
+  const postedToday = await SocialPost.distinct("alcId", { platform: "YOUTUBE", publishedDate: istDay(), ...campaignPostFilter() });
 
   const alcs = await ALC.find(
     {
@@ -181,15 +182,15 @@ export async function runYoutubeSync(opts: YoutubeSyncOptions = {}) {
     const videos = (uploads.data.items ?? []).map((i) => i.contentDetails).filter((c): c is { videoId: string; videoPublishedAt: string } => !!c?.videoId && !!c.videoPublishedAt);
 
     // 3. Counts for those videos.
-    const stats2 = new Map<string, { views?: string; likes?: string; comments?: string; title?: string }>();
+    const stats2 = new Map<string, { views?: string; likes?: string; comments?: string; title?: string; description?: string }>();
     if (videos.length) {
-      const v = await ytGet<{ items?: { id: string; snippet?: { title?: string }; statistics?: { viewCount?: string; likeCount?: string; commentCount?: string } }[] }>(
+      const v = await ytGet<{ items?: { id: string; snippet?: { title?: string; description?: string }; statistics?: { viewCount?: string; likeCount?: string; commentCount?: string } }[] }>(
         cfg,
         "videos",
         { part: "statistics,snippet", id: videos.map((x) => x.videoId).join(",") },
         fetchImpl,
       );
-      if (v.ok) for (const it of v.data.items ?? []) stats2.set(it.id, { views: it.statistics?.viewCount, likes: it.statistics?.likeCount, comments: it.statistics?.commentCount, title: it.snippet?.title });
+      if (v.ok) for (const it of v.data.items ?? []) stats2.set(it.id, { views: it.statistics?.viewCount, likes: it.statistics?.likeCount, comments: it.statistics?.commentCount, title: it.snippet?.title, description: it.snippet?.description });
     }
 
     const num = (x?: string) => (x === undefined ? null : Number(x));
@@ -208,6 +209,7 @@ export async function runYoutubeSync(opts: YoutubeSyncOptions = {}) {
                 publishedDate: istDay(at),
                 mediaType: "VIDEO",
                 caption: s?.title ? s.title.slice(0, 500) : null,
+                campaign: isCampaignPost(s?.title, s?.description),
                 viewCount: num(s?.views),
                 likeCount: num(s?.likes),
                 commentsCount: num(s?.comments),

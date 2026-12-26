@@ -42,6 +42,7 @@ const istToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/
 
 const TODAY_LABEL: Record<string, string> = {
   POSTED: "Posted today",
+  NO_HASHTAG: "Posted, but without #AISobatShikuya, #VidarbhaAIAwareness or #MissionAIReady - not counted",
   NO_POST_YET: "Not posted yet today",
   NOT_POSTED: "Not posted",
   NOT_TRACKABLE: "Personal or private account - Meta can't read it automatically",

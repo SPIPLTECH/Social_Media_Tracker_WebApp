@@ -4,10 +4,12 @@ import { SocialPost } from "@/models/SocialPost";
 import { ManualCheck } from "@/models/ManualCheck";
 import { addDays, dayRange, istDay, istDayStart } from "@/lib/dates";
 import { escapeRegex } from "./alc-helpers";
+import { campaignRuleOn } from "@/lib/campaign";
 
 /**
  * Per-platform, per-day status.
- * POSTED        - a post was published that IST day (from Meta's API, or ticked by a DCU)
+ * POSTED        - a post with a campaign hashtag was published that IST day (from the APIs, or ticked by a DCU)
+ * NO_HASHTAG    - posted that day, but no post had a campaign hashtag (counts as not posted)
  * NO_POST_YET   - Instagram today: checked successfully today, nothing found so far
  * NOT_POSTED    - a past day with a successful API check after it ended, or a DCU ticked "Not posted"
  * NOT_TRACKABLE - Instagram account the API cannot see (personal / unknown / no username) and no DCU check
@@ -18,7 +20,7 @@ import { escapeRegex } from "./alc-helpers";
  * NO_ACCOUNT    - admin confirmed the ALC has no account on this platform
  * FUTURE        - day has not started
  */
-export const DAY_STATUSES = ["POSTED", "NO_POST_YET", "NOT_POSTED", "NOT_TRACKABLE", "NOT_CONNECTED", "NOT_CHECKED", "UNAVAILABLE", "NO_ACCOUNT", "FUTURE"] as const;
+export const DAY_STATUSES = ["POSTED", "NO_HASHTAG", "NO_POST_YET", "NOT_POSTED", "NOT_TRACKABLE", "NOT_CONNECTED", "NOT_CHECKED", "UNAVAILABLE", "NO_ACCOUNT", "FUTURE"] as const;
 export type DayStatus = (typeof DAY_STATUSES)[number];
 
 export type RowStatus = "POSTED" | "NOT_POSTED" | "TO_CHECK" | "NO_DATA";
@@ -32,10 +34,14 @@ export interface SyncState {
 /** The Facebook sync could not read the Page because access is missing (not a temporary failure). */
 const NEEDS_CONNECTION = /Waiting for Meta approval|Not a Facebook Page link|reconnect the Page/i;
 
-/** Instagram status from the automatic API check alone. */
-export function dayStatus(day: string, today: string, postCount: number, sync: SyncState | null | undefined): DayStatus {
+/**
+ * Status from the automatic check alone. postCount = campaign posts that day;
+ * otherPosts = posts without a campaign hashtag.
+ */
+export function dayStatus(day: string, today: string, postCount: number, sync: SyncState | null | undefined, otherPosts = 0): DayStatus {
   if (day > today) return "FUTURE";
   if (postCount > 0) return "POSTED";
+  if (otherPosts > 0) return "NO_HASHTAG";
   if (sync?.status === "ERROR" && sync.error && NEEDS_CONNECTION.test(sync.error)) return "NOT_CONNECTED";
   if (sync?.status === "NO_HANDLE" || sync?.status === "NOT_PROFESSIONAL" || sync?.status === "NO_DATA") return "NOT_TRACKABLE";
   const last = sync?.lastSuccessAt ? new Date(sync.lastSuccessAt) : null;
@@ -63,11 +69,20 @@ const noAccount = (p: ProfileState | null | undefined) => !!p && (p.status === "
  * gap; otherwise the automatic check's negative result (only when a check covered the whole day).
  * source "API" = automatic (Meta API or public-data provider), "MANUAL" = DCU tick.
  */
-export function platformStatus(day: string, today: string, autoPosts: number, sync: SyncState | null | undefined, manual: ManualInfo | null, profile?: ProfileState | null): { status: DayStatus; source: "API" | "MANUAL" | null } {
-  const auto = dayStatus(day, today, autoPosts, sync);
+export function platformStatus(
+  day: string,
+  today: string,
+  autoPosts: number,
+  sync: SyncState | null | undefined,
+  manual: ManualInfo | null,
+  profile?: ProfileState | null,
+  otherPosts = 0,
+): { status: DayStatus; source: "API" | "MANUAL" | null } {
+  const auto = dayStatus(day, today, autoPosts, sync, otherPosts);
   if (auto === "FUTURE") return { status: "FUTURE", source: null };
   if (auto === "POSTED") return { status: "POSTED", source: "API" };
   if (manual) return { status: manual.status, source: "MANUAL" };
+  if (auto === "NO_HASHTAG") return { status: auto, source: "API" };
   if (noAccount(profile)) return { status: "NO_ACCOUNT", source: null };
   return { status: auto, source: auto === "NOT_CHECKED" || auto === "NOT_TRACKABLE" || auto === "NOT_CONNECTED" ? null : "API" };
 }
@@ -94,7 +109,7 @@ export function effectiveInstagramSync(meta: SyncState | null | undefined, pub: 
 }
 
 const NEEDS_CHECK: DayStatus[] = ["NOT_CHECKED", "NOT_TRACKABLE", "NOT_CONNECTED"];
-const NEGATIVE: DayStatus[] = ["NOT_POSTED", "NO_POST_YET"];
+const NEGATIVE: DayStatus[] = ["NOT_POSTED", "NO_POST_YET", "NO_HASHTAG"];
 
 /** Overall row status: posted on any platform counts; Instagram/Facebook decide "not posted" / "to check". */
 export function rowStatus(ig: DayStatus, fb: DayStatus, others: DayStatus[] = []): RowStatus {
@@ -158,7 +173,7 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
     ? await Promise.all([
         SocialPost.find(
           { alcId: { $in: ids }, publishedDate: { $gte: days[0], $lte: query.date } },
-          { platform: 1, alcId: 1, publishedDate: 1, permalink: 1, productType: 1, mediaType: 1, likeCount: 1, commentsCount: 1, viewCount: 1, publishedAt: 1, caption: 1 },
+          { platform: 1, alcId: 1, publishedDate: 1, permalink: 1, productType: 1, mediaType: 1, likeCount: 1, commentsCount: 1, viewCount: 1, publishedAt: 1, caption: 1, campaign: 1 },
         )
           .sort({ publishedAt: 1 })
           .lean(),
@@ -166,11 +181,15 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
       ])
     : [[], []];
 
-  const counts = new Map<string, number>(); // `${alcId}|${platform}|${day}` -> automatically detected posts
+  // Only posts with a campaign hashtag count; the others are listed (marked) and give NO_HASHTAG.
+  const ruleOn = campaignRuleOn();
+  const counts = new Map<string, number>(); // `${alcId}|${platform}|${day}` -> campaign posts detected automatically
+  const others = new Map<string, number>(); // same key -> posts without a campaign hashtag
   const postsOnDate = new Map<string, typeof posts>(); // `${alcId}|${platform}`
   for (const p of posts) {
     const key = `${p.alcId}|${p.platform}|${p.publishedDate}`;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    const map = !ruleOn || p.campaign ? counts : others;
+    map.set(key, (map.get(key) ?? 0) + 1);
     if (p.publishedDate === query.date) {
       const k = `${p.alcId}|${p.platform}`;
       postsOnDate.set(k, [...(postsOnDate.get(k) ?? []), p]);
@@ -185,7 +204,9 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
     viewCount: p.viewCount ?? null,
     publishedAt: p.publishedAt,
     caption: p.caption ? p.caption.slice(0, 120) : null,
+    campaign: !ruleOn || !!p.campaign,
   });
+  const n = (m: Map<string, number>, id: string, platform: string, day: string) => m.get(`${id}|${platform}|${day}`) ?? 0;
   const manual = new Map<string, ManualInfo>(); // `${alcId}|${platform}|${day}`
   for (const m of manualChecks) {
     manual.set(`${m.alcId}|${m.platform}|${m.date}`, { status: m.status as ManualInfo["status"], postUrl: m.postUrl ?? null, checkedByEmail: m.checkedByEmail, checkedAt: m.checkedAt });
@@ -200,13 +221,13 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
     const fbPosts = postsOnDate.get(`${id}|FACEBOOK`) ?? [];
     const igManual = manual.get(`${id}|INSTAGRAM|${query.date}`) ?? null;
     const fbManual = manual.get(`${id}|FACEBOOK|${query.date}`) ?? null;
-    const ig = platformStatus(query.date, today, igPosts.length, igSync, igManual, a.instagram);
-    const fb = platformStatus(query.date, today, fbPosts.length, fbSync, fbManual, a.facebook);
+    const ig = platformStatus(query.date, today, n(counts, id, "INSTAGRAM", query.date), igSync, igManual, a.instagram, n(others, id, "INSTAGRAM", query.date));
+    const fb = platformStatus(query.date, today, n(counts, id, "FACEBOOK", query.date), fbSync, fbManual, a.facebook, n(others, id, "FACEBOOK", query.date));
     const ytSync = a.youtubeSync ?? null;
     const ytPosts = postsOnDate.get(`${id}|YOUTUBE`) ?? [];
     const ytManual = manual.get(`${id}|YOUTUBE|${query.date}`) ?? null;
     const ytProfile = a.youtube ?? { status: "MISSING" };
-    const yt = platformStatus(query.date, today, ytPosts.length, ytSync, ytManual, ytProfile);
+    const yt = platformStatus(query.date, today, n(counts, id, "YOUTUBE", query.date), ytSync, ytManual, ytProfile, n(others, id, "YOUTUBE", query.date));
     return {
       _id: id,
       alcCode: a.alcCode,
@@ -245,9 +266,9 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
         const ytN = counts.get(`${id}|YOUTUBE|${d}`) ?? 0;
         return {
           day: d,
-          instagram: platformStatus(d, today, igN, igSync, manual.get(`${id}|INSTAGRAM|${d}`) ?? null, a.instagram).status,
-          facebook: platformStatus(d, today, fbN, fbSync, manual.get(`${id}|FACEBOOK|${d}`) ?? null, a.facebook).status,
-          youtube: platformStatus(d, today, ytN, ytSync, manual.get(`${id}|YOUTUBE|${d}`) ?? null, a.youtube ?? { status: "MISSING" }).status,
+          instagram: platformStatus(d, today, igN, igSync, manual.get(`${id}|INSTAGRAM|${d}`) ?? null, a.instagram, n(others, id, "INSTAGRAM", d)).status,
+          facebook: platformStatus(d, today, fbN, fbSync, manual.get(`${id}|FACEBOOK|${d}`) ?? null, a.facebook, n(others, id, "FACEBOOK", d)).status,
+          youtube: platformStatus(d, today, ytN, ytSync, manual.get(`${id}|YOUTUBE|${d}`) ?? null, a.youtube ?? { status: "MISSING" }, n(others, id, "YOUTUBE", d)).status,
           instagramPosts: igN,
           facebookPosts: fbN,
           youtubePosts: ytN,
@@ -265,10 +286,13 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
     facebookPosted: rows.filter((r) => r.facebook.status === "POSTED").length,
     youtubePosted: rows.filter((r) => r.youtube.status === "POSTED").length,
     totalPosts: rows.reduce(
-      (n, r) => n + Math.max(r.instagram.posts.length, r.instagram.status === "POSTED" ? 1 : 0) + Math.max(r.facebook.posts.length, r.facebook.status === "POSTED" ? 1 : 0),
+      (t, r) =>
+        t +
+        Math.max(r.instagram.posts.filter((p) => p.campaign).length, r.instagram.status === "POSTED" ? 1 : 0) +
+        Math.max(r.facebook.posts.filter((p) => p.campaign).length, r.facebook.status === "POSTED" ? 1 : 0),
       0,
     ),
-    reels: rows.reduce((n, r) => n + [...r.instagram.posts, ...r.facebook.posts].filter((p) => p.productType === "REELS").length, 0),
+    reels: rows.reduce((t, r) => t + [...r.instagram.posts, ...r.facebook.posts].filter((p) => p.campaign && p.productType === "REELS").length, 0),
   };
 
   let filtered = query.status ? rows.filter((r) => r.status === query.status) : rows;

@@ -21,7 +21,9 @@ const SocialPostSchema = new Schema(
     mediaType: { type: String, default: null },
     /** FEED | REELS | … */
     productType: { type: String, default: null },
-    caption: { type: String, default: null, maxlength: 500 },
+    caption: { type: String, default: null, maxlength: 2200 },
+    /** Has a campaign hashtag (see lib/campaign) - only these posts count as "Posted". */
+    campaign: { type: Boolean, default: false },
     likeCount: { type: Number, default: null },
     commentsCount: { type: Number, default: null },
     /** Public video/reel plays where the source shows them (not available from Meta's API for other accounts). */

@@ -4,6 +4,7 @@ import { SocialPost } from "@/models/SocialPost";
 import { ManualCheck } from "@/models/ManualCheck";
 import { addDays, dayRange, istDay } from "@/lib/dates";
 import { CAMPAIGN_DISTRICTS } from "@/lib/districts";
+import { campaignPostFilter } from "@/lib/campaign";
 import { getDailyTracking } from "./tracking";
 import { WAITING_FOR_PPCA } from "./facebook-graph-sync";
 
@@ -41,7 +42,7 @@ async function alcTotals(alcIds: Types.ObjectId[], days: number | null) {
   const from = days ? addDays(istDay(), -(days - 1)) : campaignStart();
   const [auto, manual] = await Promise.all([
     SocialPost.aggregate<{ _id: { alcId: Types.ObjectId; platform: string }; posts: number; views: number; likes: number; comments: number }>([
-      { $match: { alcId: { $in: alcIds }, publishedDate: { $gte: from } } },
+      { $match: { alcId: { $in: alcIds }, publishedDate: { $gte: from }, ...campaignPostFilter() } },
       {
         $group: {
           _id: { alcId: "$alcId", platform: "$platform" },
@@ -61,7 +62,7 @@ async function alcTotals(alcIds: Types.ObjectId[], days: number | null) {
 
   const autoDays = new Set(
     (await SocialPost.aggregate<{ _id: { alcId: Types.ObjectId; platform: string; date: string } }>([
-      { $match: { alcId: { $in: alcIds }, publishedDate: { $gte: from } } },
+      { $match: { alcId: { $in: alcIds }, publishedDate: { $gte: from }, ...campaignPostFilter() } },
       { $group: { _id: { alcId: "$alcId", platform: "$platform", date: "$publishedDate" } } },
     ])).map((d) => `${d._id.alcId}|${d._id.platform}|${d._id.date}`),
   );
@@ -252,7 +253,7 @@ export async function activitySeries(scope: Record<string, unknown>, days = 30) 
   const viewsByDay = new Map(
     (
       await SocialPost.aggregate<{ _id: string; views: number }>([
-        { $match: { alcId: { $in: ids }, publishedDate: { $gte: t.days[0] > start ? t.days[0] : start } } },
+        { $match: { alcId: { $in: ids }, publishedDate: { $gte: t.days[0] > start ? t.days[0] : start }, ...campaignPostFilter() } },
         { $group: { _id: "$publishedDate", views: { $sum: { $ifNull: ["$viewCount", 0] } } } },
       ])
     ).map((v) => [v._id, v.views]),

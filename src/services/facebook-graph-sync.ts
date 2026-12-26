@@ -3,6 +3,7 @@ import { Types } from "mongoose";
 import { ALC } from "@/models/ALC";
 import { SocialPost } from "@/models/SocialPost";
 import { istDay } from "@/lib/dates";
+import { campaignPostFilter, isCampaignPost } from "@/lib/campaign";
 import { usagePercent, type AppUsage } from "@/lib/meta";
 import { decryptSecret } from "@/lib/secret-box";
 
@@ -114,12 +115,13 @@ interface GraphPost {
   created_time: string;
   permalink_url?: string;
   status_type?: string;
+  message?: string;
   shares?: { count?: number };
   reactions?: { summary?: { total_count?: number } };
   comments?: { summary?: { total_count?: number } };
 }
 
-const BASIC_FIELDS = "id,created_time,permalink_url,status_type";
+const BASIC_FIELDS = "id,created_time,permalink_url,status_type,message";
 const COUNT_FIELDS = `${BASIC_FIELDS},shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)`;
 const RATE_LIMIT_CODES = new Set([4, 17, 32, 613, 80001, 80002]);
 
@@ -150,7 +152,7 @@ export async function runFacebookGraphSync(opts: FacebookGraphSyncOptions = {}) 
   const pending = opts.minIntervalMinutes ?? Math.min(recheck, Number(process.env.FACEBOOK_PENDING_RECHECK_MINUTES) || 60);
   const cutoff = new Date(Date.now() - recheck * 60_000);
   const pendingCutoff = new Date(Date.now() - pending * 60_000);
-  const postedToday = await SocialPost.distinct("alcId", { platform: "FACEBOOK", publishedDate: istDay() });
+  const postedToday = await SocialPost.distinct("alcId", { platform: "FACEBOOK", publishedDate: istDay(), ...campaignPostFilter() });
   // Pages we cannot read yet (waiting for Meta approval, or not a Page link) answer the same way every time:
   // re-check them only every 12 hours so Meta calls and time go to Pages we can read.
   const accessCutoff = new Date(Date.now() - (opts.minIntervalMinutes === 0 ? 0 : 12 * 3600_000));
@@ -304,6 +306,8 @@ export async function runFacebookGraphSync(opts: FacebookGraphSyncOptions = {}) 
                   publishedAt: at,
                   publishedDate: istDay(at),
                   productType: p.status_type ?? null,
+                  caption: p.message ? p.message.slice(0, 2200) : null,
+                  campaign: isCampaignPost(p.message),
                   likeCount: p.reactions?.summary?.total_count ?? null,
                   commentsCount: p.comments?.summary?.total_count ?? null,
                   source: "META_API" as const,

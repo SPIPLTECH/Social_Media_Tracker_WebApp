@@ -10,6 +10,7 @@ export const runtime = "nodejs";
 
 const LABEL: Record<DayStatus, string> = {
   POSTED: "Posted",
+  NO_HASHTAG: "Posted without campaign hashtag",
   NO_POST_YET: "No post yet",
   NOT_POSTED: "Not posted",
   NOT_TRACKABLE: "Can't see profile (private / not found)",
@@ -19,7 +20,7 @@ const LABEL: Record<DayStatus, string> = {
   NO_ACCOUNT: "No account",
   FUTURE: "-",
 };
-const SHORT: Record<DayStatus, string> = { POSTED: "Y", NO_POST_YET: "N", NOT_POSTED: "N", NOT_TRACKABLE: "?", NOT_CONNECTED: "?", NOT_CHECKED: "?", UNAVAILABLE: "U", NO_ACCOUNT: "-", FUTURE: "" };
+const SHORT: Record<DayStatus, string> = { POSTED: "Y", NO_HASHTAG: "#", NO_POST_YET: "N", NOT_POSTED: "N", NOT_TRACKABLE: "?", NOT_CONNECTED: "?", NOT_CHECKED: "?", UNAVAILABLE: "U", NO_ACCOUNT: "-", FUTURE: "" };
 const ROW: Record<RowStatus, string> = { POSTED: "Posted", NOT_POSTED: "Not posted", TO_CHECK: "To check", NO_DATA: "-" };
 
 export const GET = handle(async (req) => {

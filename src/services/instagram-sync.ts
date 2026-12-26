@@ -3,6 +3,7 @@ import { ALC } from "@/models/ALC";
 import { SocialPost } from "@/models/SocialPost";
 import { SyncRun } from "@/models/SyncRun";
 import { istDay } from "@/lib/dates";
+import { campaignPostFilter, isCampaignPost } from "@/lib/campaign";
 import { fetchBusinessDiscovery, getMetaConfig, usagePercent, type AppUsage, type MetaConfig } from "@/lib/meta";
 
 export interface SyncOptions {
@@ -49,7 +50,7 @@ export async function runInstagramSync(opts: SyncOptions) {
   const pendingMinutes = opts.minIntervalMinutes ?? Math.min(recheckMinutes, Number(process.env.INSTAGRAM_PENDING_RECHECK_MINUTES) || 45);
   const cutoff = new Date(Date.now() - recheckMinutes * 60_000);
   const pendingCutoff = new Date(Date.now() - pendingMinutes * 60_000);
-  const postedToday = await SocialPost.distinct("alcId", { platform: "INSTAGRAM", publishedDate: istDay() });
+  const postedToday = await SocialPost.distinct("alcId", { platform: "INSTAGRAM", publishedDate: istDay(), ...campaignPostFilter() });
   // Personal (non-professional) accounts cannot be read by Meta; re-checking them once a day is enough
   // (a forced run, interval 0, re-checks everything).
   const personalCutoff = new Date(Date.now() - (recheckMinutes > 0 ? 20 * 3600_000 : 0));
@@ -117,7 +118,8 @@ export async function runInstagramSync(opts: SyncOptions) {
                     publishedDate: istDay(publishedAt),
                     mediaType: m.media_type ?? null,
                     productType: m.media_product_type ?? null,
-                    caption: m.caption ? m.caption.slice(0, 500) : null,
+                    caption: m.caption ? m.caption.slice(0, 2200) : null,
+                    campaign: isCampaignPost(m.caption),
                     likeCount: typeof m.like_count === "number" ? m.like_count : null,
                     commentsCount: typeof m.comments_count === "number" ? m.comments_count : null,
                     viewCount: typeof m.view_count === "number" ? m.view_count : null,

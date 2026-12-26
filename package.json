@@ -14,7 +14,8 @@
     "instagram:sync": "tsx scripts/instagram-sync.ts",
     "public:sync": "tsx scripts/public-sync.ts",
     "worker": "tsx scripts/worker.ts",
-    "alcs:reset": "tsx scripts/reset-alc-data.ts"
+    "alcs:reset": "tsx scripts/reset-alc-data.ts",
+    "backfill:campaign": "tsx scripts/backfill-campaign.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

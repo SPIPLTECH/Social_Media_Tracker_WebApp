@@ -9,6 +9,8 @@ import { collectPublicSyncs, monthSpendUsd, parseFacebookItem, parseInstagramIte
 import { getDailyTracking } from "@/services/tracking";
 import { istDay } from "@/lib/dates";
 
+// These tests cover counting/scheduling; the campaign hashtag rule is tested in campaign.test.ts.
+process.env.CAMPAIGN_HASHTAGS = "NONE";
 const TEST_URI = process.env.MONGODB_URI_TEST ?? "mongodb://127.0.0.1:27017/alc_tracking_test";
 const cfg: ApifyConfig = { token: "apify-test", instagramActor: "apify/instagram-post-scraper", facebookActor: "apify/facebook-posts-scraper", facebookFallbackActor: "apify/facebook-posts-scraper", postsPerProfile: 2 };
 const nowIso = () => new Date().toISOString();

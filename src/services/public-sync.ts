@@ -4,6 +4,7 @@ import { SocialPost } from "@/models/SocialPost";
 import { PublicSyncRun } from "@/models/PublicSyncRun";
 import { ManualCheck } from "@/models/ManualCheck";
 import { addDays, istDay } from "@/lib/dates";
+import { campaignPostFilter, isCampaignPost } from "@/lib/campaign";
 import { getApifyConfig, getDatasetItems, getRun, RUN_FINISHED, startActorRun, type ApifyConfig } from "@/lib/apify";
 import type { Platform } from "@/lib/social-links";
 
@@ -65,7 +66,7 @@ export function parseInstagramItem(item: Item): PublicPost | { key: string | nul
     publishedAt,
     mediaType: type === "Sidecar" ? "CAROUSEL_ALBUM" : type === "Video" ? "VIDEO" : type === "Image" ? "IMAGE" : type,
     productType: product === "clips" || item.isReel === true ? "REELS" : product ? product.toUpperCase() : null,
-    caption: str(item.caption)?.slice(0, 500) ?? null,
+    caption: str(item.caption)?.slice(0, 2200) ?? null,
     likeCount: num(item.likesCount),
     commentsCount: num(item.commentsCount),
     viewCount: num(item.videoPlayCount) ?? num(item.videoViewCount) ?? num(item.playsCount),
@@ -131,7 +132,7 @@ export function runAtHours(): number[] {
 async function postedToday(platform: Platform, alcIds: Types.ObjectId[]): Promise<Set<string>> {
   const today = istDay();
   const [auto, manual] = await Promise.all([
-    SocialPost.distinct("alcId", { platform, publishedDate: today, alcId: { $in: alcIds } }),
+    SocialPost.distinct("alcId", { platform, publishedDate: today, alcId: { $in: alcIds }, ...campaignPostFilter() }),
     ManualCheck.distinct("alcId", { platform, date: today, status: "POSTED", alcId: { $in: alcIds } }),
   ]);
   return new Set([...auto, ...manual].map(String));
@@ -375,7 +376,8 @@ export async function collectPublicSyncs(opts: { config?: ApifyConfig | null; fe
                   publishedDate: istDay(p.publishedAt),
                   mediaType: p.mediaType,
                   productType: p.productType,
-                  caption: p.caption?.slice(0, 500) ?? null,
+                  caption: p.caption?.slice(0, 2200) ?? null,
+                  campaign: isCampaignPost(p.caption),
                   likeCount: p.likeCount,
                   commentsCount: p.commentsCount,
                   viewCount: p.viewCount,

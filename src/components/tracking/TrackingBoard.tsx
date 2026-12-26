@@ -9,7 +9,7 @@ import { addDays, formatDay } from "@/lib/dates";
 import { Button, Card, EmptyState, ErrorState, PageHeader, Pagination, Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
 
-export type DayStatus = "POSTED" | "NO_POST_YET" | "NOT_POSTED" | "NOT_TRACKABLE" | "NOT_CONNECTED" | "NOT_CHECKED" | "UNAVAILABLE" | "NO_ACCOUNT" | "FUTURE";
+export type DayStatus = "POSTED" | "NO_HASHTAG" | "NO_POST_YET" | "NOT_POSTED" | "NOT_TRACKABLE" | "NOT_CONNECTED" | "NOT_CHECKED" | "UNAVAILABLE" | "NO_ACCOUNT" | "FUTURE";
 type RowStatus = "POSTED" | "NOT_POSTED" | "TO_CHECK" | "NO_DATA";
 export type Platform = "INSTAGRAM" | "FACEBOOK" | "YOUTUBE";
 
@@ -25,6 +25,8 @@ export interface Post {
   viewCount?: number | null;
   publishedAt: string;
   caption: string | null;
+  /** Has a campaign hashtag (only these count). */
+  campaign?: boolean;
 }
 export interface Manual {
   status: ManualStatus;
@@ -61,6 +63,7 @@ interface SyncOverview {
 
 const STATUS: Record<DayStatus, { label: string; cls: string; dot: string }> = {
   POSTED: { label: "Posted", cls: "bg-emerald-50 text-emerald-700 ring-emerald-600/20", dot: "bg-emerald-500" },
+  NO_HASHTAG: { label: "No hashtag", cls: "bg-orange-50 text-orange-800 ring-orange-600/25", dot: "bg-orange-400" },
   NO_POST_YET: { label: "No post yet", cls: "bg-red-50 text-red-700 ring-red-600/20", dot: "bg-red-300" },
   NOT_POSTED: { label: "Not posted", cls: "bg-red-50 text-red-700 ring-red-600/20", dot: "bg-red-500" },
   NOT_TRACKABLE: { label: "Can't see profile", cls: "bg-amber-50 text-amber-800 ring-amber-600/25", dot: "bg-amber-300" },
@@ -414,6 +417,7 @@ function WeekStrip({ week }: { week: Row["week"] }) {
 function statusHint(platform: Platform, status: DayStatus): string | undefined {
   if (platform === "INSTAGRAM" && status === "NOT_TRACKABLE")
     return "Meta's API reads only Instagram Business/Creator accounts, even if a personal profile is public. Ask the centre to switch to a Professional account (free, 1 minute) - then it is tracked automatically. Until then, tick Posted / No.";
+  if (status === "NO_HASHTAG") return "Posted, but no post had #AISobatShikuya, #VidarbhaAIAwareness or #MissionAIReady, so it is not counted. Ask the centre to add one of these hashtags (editing the caption is enough).";
   if (status === "NOT_CONNECTED") return "This Facebook Page is not connected yet. Send the centre the /connect link (Dashboard -> Copy Facebook connect link).";
   if (status === "NOT_TRACKABLE") return "The profile is private, empty or was not found.";
   return undefined;
@@ -577,6 +581,11 @@ function PostChip({ post }: { post: Post }) {
       <Icon className="size-3.5 shrink-0" aria-hidden />
       <span className="font-medium">{label}</span>
       <span className="text-slate-400">{time}</span>
+      {post.campaign === false && (
+        <span className="rounded bg-orange-50 px-1 text-[10px] font-medium text-orange-700" title="No campaign hashtag - not counted">
+          no #
+        </span>
+      )}
       {post.likeCount !== null && (
         <span className="inline-flex items-center gap-0.5 text-slate-500">
           <Heart className="size-3" aria-label="likes" /> {post.likeCount}
