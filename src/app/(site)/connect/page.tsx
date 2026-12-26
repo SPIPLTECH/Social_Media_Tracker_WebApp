@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CheckCircle2, Link2, ShieldCheck, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Link2, TriangleAlert } from "lucide-react";
 
 export const metadata: Metadata = { title: "Connect Facebook Page" };
 
@@ -27,10 +27,6 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
           <Link2 className="size-6" />
         </span>
         <h1 className="mt-5 text-2xl font-semibold text-slate-900">Connect your Facebook Page</h1>
-        <p className="mt-1.5 text-sm leading-6 text-slate-600">
-          Connect your centre&apos;s Facebook Page once, and your campaign posts are counted automatically every day.
-        </p>
-        <p className="mt-1 text-sm text-slate-500">अपना Facebook Page एक बार जोड़ें - आपकी पोस्ट अपने-आप गिनी जाएँगी।</p>
 
         {connected && (
           <p role="status" className="mt-6 flex gap-2.5 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
@@ -59,17 +55,6 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
             Connect Facebook Page
           </button>
         </form>
-
-        <ul className="mt-6 space-y-2 text-xs leading-5 text-slate-500">
-          <li className="flex gap-2">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-600" aria-hidden />
-            We only read your Page&apos;s own posts (link, time, likes). We never post, message or see your personal profile.
-          </li>
-          <li className="flex gap-2">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-600" aria-hidden />
-            Log in with the Facebook account that manages the Page, and choose only your centre&apos;s Page.
-          </li>
-        </ul>
       </div>
     </div>
   );
