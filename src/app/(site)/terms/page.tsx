@@ -39,14 +39,6 @@ export default function TermsPage() {
           delayed or incomplete. How we handle data is described in the <a href="/privacy" className="font-medium text-brand-700 underline">Privacy Policy</a>.
         </p>
       </section>
-
-      <section>
-        <h2>No warranty and changes</h2>
-        <p>
-          The service is provided as is, without warranty. We may change or end the service, and update these terms; the date above shows the latest version.
-          Contact: <a href={`mailto:${LEGAL.contactEmail}`} className="font-medium text-brand-700 underline">{LEGAL.contactEmail}</a>.
-        </p>
-      </section>
     </LegalPage>
   );
 }

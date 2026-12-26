@@ -49,27 +49,6 @@ export default function PrivacyPage() {
           not use it for advertising or profiling.
         </p>
       </section>
-
-      <section>
-        <h2>Where it is stored and who processes it</h2>
-        <p>
-          Data is stored in a MongoDB Atlas database and the dashboard runs on Vercel. Public post information is obtained through Meta&apos;s official APIs and,
-          for some public Facebook Pages, a public-data provider (Apify). These providers process data only to run this service.
-        </p>
-      </section>
-
-      <section>
-        <h2>How long we keep it</h2>
-        <p>Post information is kept for the duration of the campaign and deleted within 90 days after it ends. Dashboard accounts are deleted when no longer needed.</p>
-      </section>
-
-      <section>
-        <h2>Your choices</h2>
-        <p>
-          An ALC can ask us to stop tracking its account and delete its data at any time; see the <a href="/data-deletion" className="font-medium text-brand-700 underline">Data Deletion</a> page.
-          Questions: <a href={`mailto:${LEGAL.contactEmail}`} className="font-medium text-brand-700 underline">{LEGAL.contactEmail}</a>.
-        </p>
-      </section>
     </LegalPage>
   );
 }
