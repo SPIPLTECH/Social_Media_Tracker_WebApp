@@ -309,6 +309,9 @@ export function normalizeInstagramLink(value: unknown): NormalizedLink {
 const YT_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"]);
 const YT_HANDLE_RE = /^[A-Za-z0-9._\-]{3,30}$/;
 const YT_CHANNEL_ID_RE = /^UC[A-Za-z0-9_-]{22}$/;
+const YT_VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+/** "@handle" written anywhere in a cell (e.g. "Centre name\n@centrehandle"). */
+const YT_HANDLE_IN_TEXT_RE = /(?:^|\s)@([A-Za-z0-9._-]{3,30})(?=\s|$)/;
 const YT_URL_RE = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be)\/[^\s"'<>]*/gi;
 
 function ytHandle(handle: string, issues: LinkIssue[]): Omit<NormalizedLink, "raw" | "status" | "alternateUrls"> {
@@ -322,6 +325,11 @@ function analyseYoutubeUrl(u: URL): Omit<NormalizedLink, "raw" | "status" | "alt
   if (u.search) issues.push("TRACKING_PARAMS_REMOVED");
   const segs = splitPath(u);
   const first = segs[0] ?? "";
+  // A video link: the sync finds the channel that uploaded it (videos.list), so it is still tracked.
+  const videoId = host === "youtu.be" ? first : ["shorts", "live", "embed"].includes(first.toLowerCase()) ? segs[1] : first.toLowerCase() === "watch" ? u.searchParams.get("v") : null;
+  if (videoId && YT_VIDEO_ID_RE.test(videoId)) {
+    return { url: `https://www.youtube.com/watch?v=${videoId}`, handle: null, dedupeKey: `yt:video:${videoId}`, issues: [...issues, "POST_OR_REEL_LINK"] };
+  }
   if (host === "youtu.be" || ["watch", "shorts", "live", "embed", "playlist"].includes(first.toLowerCase())) {
     return { url: null, handle: null, dedupeKey: null, issues: [...issues, "POST_OR_REEL_LINK"] };
   }
@@ -344,12 +352,14 @@ export function normalizeYoutubeLink(value: unknown): NormalizedLink {
   const raw = cleanRaw(value);
   if (!raw) return result(raw, { issues: ["MISSING"] });
   if (PLACEHOLDERS.has(raw.toLowerCase())) return result(raw, { issues: ["PLACEHOLDER"] });
-  if (EMAIL_RE.test(raw)) return result(raw, { issues: ["EMAIL_ADDRESS"] });
+  if (EMAIL_RE.test(raw) && !/youtu\.?be/i.test(raw)) return result(raw, { issues: ["EMAIL_ADDRESS"] });
   const urls = (raw.match(YT_URL_RE) ?? raw.match(ANY_URL_RE) ?? []).map((x) => x.trim());
   if (urls.length === 0) {
     const candidate = raw.replace(/^@/, "").trim();
     if (raw.startsWith("@") && YT_HANDLE_RE.test(candidate)) return result(raw, ytHandle(candidate, ["USERNAME_ONLY"]));
     if (YT_CHANNEL_ID_RE.test(candidate)) return result(raw, { url: `https://www.youtube.com/channel/${candidate}`, dedupeKey: `yt:id:${candidate}`, issues: [] });
+    const inText = YT_HANDLE_IN_TEXT_RE.exec(raw);
+    if (inText) return result(raw, ytHandle(inText[1], ["USERNAME_ONLY"]));
     return result(raw, { issues: [/\s/.test(candidate) ? "PLAIN_TEXT" : "NOT_A_PROFILE"] });
   }
   const parsed = urls.map(toUrl).filter((x): x is URL => x !== null);

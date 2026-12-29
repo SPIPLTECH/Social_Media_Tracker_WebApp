@@ -26,7 +26,7 @@ afterAll(async () => {
 });
 
 describe("YouTube links", () => {
-  it("normalises YouTube channel links and rejects video links", () => {
+  it("normalises YouTube channel links; video links are kept for channel lookup", () => {
     expect(normalizeLink("YOUTUBE", "https://youtube.com/@padmavati_infotech?si=lp5haicjjKURQMAv")).toMatchObject({
       url: "https://www.youtube.com/@padmavati_infotech",
       handle: "padmavati_infotech",
@@ -36,9 +36,19 @@ describe("YouTube links", () => {
     expect(normalizeLink("YOUTUBE", "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv").dedupeKey).toBe("yt:id:UCabcdefghijklmnopqrstuv");
     expect(normalizeLink("YOUTUBE", "@mychannel").url).toBe("https://www.youtube.com/@mychannel");
     expect(normalizeLink("YOUTUBE", "https://www.youtube.com/c/OldName").status).toBe("NEEDS_REVIEW");
-    const video = normalizeLink("YOUTUBE", "https://youtu.be/dQw4w9WgXcQ");
+    const video = normalizeLink("YOUTUBE", "https://youtu.be/dQw4w9WgXcQ?si=abc");
+    expect(video).toMatchObject({ status: "NEEDS_REVIEW", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", dedupeKey: "yt:video:dQw4w9WgXcQ" });
     expect(video.issues).toContain("POST_OR_REEL_LINK");
-    expect(isUsableLink(video)).toBe(false);
+    expect(isUsableLink(video)).toBe(true);
+    expect(normalizeLink("YOUTUBE", "https://www.youtube.com/watch?v=RbUk4Eg3mBk").dedupeKey).toBe("yt:video:RbUk4Eg3mBk");
+    expect(isUsableLink(normalizeLink("YOUTUBE", "https://www.youtube.com/playlist?list=PL123"))).toBe(false);
+  });
+
+  it("reads handles written next to a name, and @ inside a link is not an email", () => {
+    expect(normalizeLink("YOUTUBE", "COMPUSIS ACADEMY\n@COMPUSISACADEMY-w8q")).toMatchObject({ status: "VALID", url: "https://www.youtube.com/@COMPUSISACADEMY-w8q" });
+    expect(normalizeLink("YOUTUBE", "https://youtube.com/@u.vcomputerinstitute1955?si=Too")).toMatchObject({ status: "VALID", handle: "u.vcomputerinstitute1955" });
+    expect(normalizeLink("YOUTUBE", "someone@gmail.com").issues).toContain("EMAIL_ADDRESS");
+    expect(normalizeLink("YOUTUBE", "14210327 Pronet Computer Institute").status).toBe("INVALID");
     expect(normalizeLink("YOUTUBE", "https://www.instagram.com/someone/").status).toBe("INVALID");
     expect(normalizeLink("YOUTUBE", "").status).toBe("MISSING");
   });
@@ -98,6 +108,19 @@ describe("YouTube sync", () => {
     expect(r.status).toBe("STOPPED");
     expect(r.stopReason).toMatch(/quota/);
     expect(quota.calls).toHaveLength(1);
+  });
+
+  it("finds the channel from a video link", async () => {
+    const a = await ytAlc("9106", "https://youtu.be/p_QIYGQXE8s?si=x");
+    const yt = fakeYoutube({
+      videos: { items: [{ id: "p_QIYGQXE8s", snippet: { channelId: "UCzyxwvutsrqponmlkjihgfe", title: "Old video" } }] },
+      channels: { items: [{ id: "UCzyxwvutsrqponmlkjihgfe", snippet: { title: "Pronet" }, statistics: { subscriberCount: "5" } }] },
+      playlistItems: { body: { items: [] } },
+    });
+    await runYoutubeSync({ config: { apiKey: "k" }, fetchImpl: yt.impl, minIntervalMinutes: 0 });
+    expect(yt.calls[0]).toBe("videos?part=snippet&id=p_QIYGQXE8s");
+    expect(yt.calls[1]).toBe("channels?part=id,snippet,statistics&id=UCzyxwvutsrqponmlkjihgfe");
+    expect((await ALC.findById(a._id).lean())?.youtubeSync).toMatchObject({ status: "OK", channelId: "UCzyxwvutsrqponmlkjihgfe" });
   });
 
   it("does nothing without an API key", async () => {

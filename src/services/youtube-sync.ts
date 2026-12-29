@@ -43,10 +43,11 @@ async function ytGet<T>(cfg: YoutubeConfig, path: string, params: Record<string,
 
 const QUOTA_REASONS = new Set(["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"]);
 
-/** Which channel a stored YouTube link points at: channel id, @handle or legacy /user/ name. */
-export function channelLookup(dedupeKey: string | null | undefined): { id?: string; forHandle?: string; forUsername?: string } | null {
+/** Which channel a stored YouTube link points at: channel id, @handle, legacy /user/ name or one of its videos. */
+export function channelLookup(dedupeKey: string | null | undefined): { id?: string; forHandle?: string; forUsername?: string; videoId?: string } | null {
   if (!dedupeKey) return null;
   const [, kind, value] = dedupeKey.split(":");
+  if (kind === "video") return { videoId: value };
   if (kind === "id") return { id: value };
   if (kind === "handle") return { forHandle: `@${value}` };
   if (kind === "user") return { forUsername: value };
@@ -123,10 +124,30 @@ export async function runYoutubeSync(opts: YoutubeSyncOptions = {}) {
     let channelTitle: string | null = null;
     let subscribers: number | null = null;
     if (!channelId) {
-      const lookup = channelLookup(g.key);
+      let lookup = channelLookup(g.key);
       if (!lookup) {
         await fail("ERROR", "Old-style custom channel URL - add the @handle link");
         continue;
+      }
+      // A video link: find the channel that uploaded it (1 unit).
+      if (lookup.videoId) {
+        const vid = await ytGet<{ items?: { snippet?: { channelId?: string } }[] }>(cfg, "videos", { part: "snippet", id: lookup.videoId }, fetchImpl);
+        if (!vid.ok) {
+          if (QUOTA_REASONS.has(vid.reason)) {
+            stats.status = "STOPPED";
+            stats.stopReason = "YouTube API quota reached; continuing tomorrow";
+            break;
+          }
+          await fail("ERROR", `YouTube API: ${vid.message}`.slice(0, 300));
+          continue;
+        }
+        const owner = vid.data.items?.[0]?.snippet?.channelId;
+        if (!owner) {
+          stats.notFound++;
+          await fail("NO_DATA", "Video not found - add the channel (@handle) link");
+          continue;
+        }
+        lookup = { id: owner };
       }
       const ch = await ytGet<{ items?: { id: string; snippet?: { title?: string }; statistics?: { subscriberCount?: string } }[] }>(
         cfg,
