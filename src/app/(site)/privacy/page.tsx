@@ -49,6 +49,14 @@ export default function PrivacyPage() {
           not use it for advertising or profiling.
         </p>
       </section>
+
+      <section>
+        <h2>Deleting your data</h2>
+        <p>
+          To stop tracking or delete your data, email <a href={`mailto:${LEGAL.contactEmail}`} className="font-medium text-brand-700 underline">{LEGAL.contactEmail}</a>{" "}
+          with your ALC code. See the <a href="/data-deletion" className="font-medium text-brand-700 underline">Data Deletion</a> page.
+        </p>
+      </section>
     </LegalPage>
   );
 }
