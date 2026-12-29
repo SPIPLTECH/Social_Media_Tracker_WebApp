@@ -36,6 +36,7 @@ export interface ImportRowData {
   outcome: "CREATED" | "UPDATED" | "SKIPPED_EXISTING" | "DUPLICATE_IN_FILE" | "INVALID_ROW" | "OTHER_DISTRICT";
   facebookStatus: string | null;
   instagramStatus: string | null;
+  youtubeStatus?: string | null;
   messages: string[];
   requiresReview: boolean;
   alcId?: string | null;
@@ -79,6 +80,13 @@ export function ImportReport({ report, preview }: { report: ImportReportData; pr
   const [filter, setFilter] = useState<"review" | "all">("review");
   const rows = useMemo(() => (filter === "review" ? report.rows.filter((r) => r.requiresReview) : report.rows), [filter, report.rows]);
 
+  // YouTube link quality, counted from the imported/updated rows (same basis as Facebook/Instagram).
+  const yt = useMemo(() => {
+    const kept = report.rows.filter((r) => r.outcome === "CREATED" || r.outcome === "UPDATED");
+    const n = (st: string) => kept.filter((r) => (r.youtubeStatus ?? "MISSING") === st).length;
+    return { invalid: n("INVALID"), review: n("NEEDS_REVIEW"), missing: n("MISSING") };
+  }, [report.rows]);
+
   const verb = preview ? "Will be" : "";
   const tiles: { label: string; value: number; tone?: "amber" | "red" | "green" }[] = [
     { label: "Rows processed", value: s.totalRows },
@@ -117,13 +125,14 @@ export function ImportReport({ report, preview }: { report: ImportReportData; pr
               <tr>
                 <th className="px-5 py-2 text-left font-medium">Issue</th>
                 <th className="px-3 py-2 text-right font-medium">Facebook</th>
-                <th className="px-5 py-2 text-right font-medium">Instagram</th>
+                <th className="px-3 py-2 text-right font-medium">Instagram</th>
+                <th className="px-5 py-2 text-right font-medium">YouTube</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 tabular-nums">
-              <QualityRow label="Invalid" fb={s.invalidFacebook} ig={s.invalidInstagram} />
-              <QualityRow label="Needs review" fb={s.facebookNeedsReview} ig={s.instagramNeedsReview} />
-              <QualityRow label="Missing" fb={s.missingFacebook} ig={s.missingInstagram} />
+              <QualityRow label="Invalid" fb={s.invalidFacebook} ig={s.invalidInstagram} yt={yt.invalid} />
+              <QualityRow label="Needs review" fb={s.facebookNeedsReview} ig={s.instagramNeedsReview} yt={yt.review} />
+              <QualityRow label="Missing" fb={s.missingFacebook} ig={s.missingInstagram} yt={yt.missing} />
             </tbody>
           </table>
         </Card>
@@ -165,7 +174,7 @@ export function ImportReport({ report, preview }: { report: ImportReportData; pr
           <ul className="divide-y divide-slate-100 text-sm">
             {report.sharedProfiles.map((g, i) => (
               <li key={i} className="flex flex-wrap items-center gap-3 px-5 py-2.5">
-                <Pill tone="navy">{g.platform === "FACEBOOK" ? "Facebook" : "Instagram"}</Pill>
+                <Pill tone="navy">{g.platform === "FACEBOOK" ? "Facebook" : g.platform === "YOUTUBE" ? "YouTube" : "Instagram"}</Pill>
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-slate-700">{g.url}</span>
                 <span className="font-mono text-xs text-slate-900">{g.alcCodes.join(", ")}</span>
               </li>
@@ -189,7 +198,7 @@ export function ImportReport({ report, preview }: { report: ImportReportData; pr
           }
         />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left text-sm">
+          <table className="w-full min-w-[920px] text-left text-sm">
             <thead className="border-b-2 border-slate-200 text-xs font-semibold text-slate-500">
               <tr>
                 <th className="px-4 py-2.5">Row</th>
@@ -197,6 +206,7 @@ export function ImportReport({ report, preview }: { report: ImportReportData; pr
                 <th className="px-4 py-2.5">Result</th>
                 <th className="px-4 py-2.5">Facebook</th>
                 <th className="px-4 py-2.5">Instagram</th>
+                <th className="px-4 py-2.5">YouTube</th>
                 <th className="px-4 py-2.5">Notes</th>
               </tr>
             </thead>
@@ -219,6 +229,7 @@ export function ImportReport({ report, preview }: { report: ImportReportData; pr
                   </td>
                   <td className="px-4 py-3">{r.facebookStatus && <LinkStatusBadge status={r.facebookStatus} />}</td>
                   <td className="px-4 py-3">{r.instagramStatus && <LinkStatusBadge status={r.instagramStatus} />}</td>
+                  <td className="px-4 py-3">{r.youtubeStatus && <LinkStatusBadge status={r.youtubeStatus} />}</td>
                   <td className="px-4 py-3">
                     {r.messages.length ? (
                       <ul className="space-y-0.5 text-xs text-slate-600">
@@ -234,7 +245,7 @@ export function ImportReport({ report, preview }: { report: ImportReportData; pr
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-500">
+                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-500">
                     No rows need review.
                   </td>
                 </tr>
@@ -247,12 +258,13 @@ export function ImportReport({ report, preview }: { report: ImportReportData; pr
   );
 }
 
-function QualityRow({ label, fb, ig }: { label: string; fb: number; ig: number }) {
+function QualityRow({ label, fb, ig, yt }: { label: string; fb: number; ig: number; yt: number }) {
   return (
     <tr>
       <td className="px-5 py-2 text-slate-600">{label}</td>
       <td className="px-3 py-2 text-right font-medium text-slate-900">{fb}</td>
-      <td className="px-5 py-2 text-right font-medium text-slate-900">{ig}</td>
+      <td className="px-3 py-2 text-right font-medium text-slate-900">{ig}</td>
+      <td className="px-5 py-2 text-right font-medium text-slate-900">{yt}</td>
     </tr>
   );
 }
