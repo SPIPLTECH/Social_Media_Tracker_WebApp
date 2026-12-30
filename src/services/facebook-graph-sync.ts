@@ -221,13 +221,23 @@ export async function runFacebookGraphSync(opts: FacebookGraphSyncOptions = {}) 
 
   // Page tokens for Pages our token manages (own Pages and partner Pages).
   const pageTokens = new Map<string, string>();
-  const accounts = await graphGet<{ data?: { id: string; username?: string; access_token?: string }[] }>(cfg, "me/accounts?fields=id,username,access_token&limit=100", cfg.token, fetchImpl);
-  if (accounts.ok) {
+  // Follow paging: an account can manage hundreds of Pages (100 per page of results).
+  let after: string | null = null;
+  for (let i = 0; i < 20; i++) {
+    const accounts: Awaited<ReturnType<typeof graphGet<{ data?: { id: string; username?: string; access_token?: string }[]; paging?: { cursors?: { after?: string }; next?: string } }>>> = await graphGet(
+      cfg,
+      `me/accounts?fields=id,username,access_token&limit=100${after ? `&after=${encodeURIComponent(after)}` : ""}`,
+      cfg.token,
+      fetchImpl,
+    );
+    if (!accounts.ok) break;
     for (const p of accounts.data.data ?? []) {
       if (!p.access_token) continue;
       pageTokens.set(p.id, p.access_token);
       if (p.username) pageTokens.set(p.username.toLowerCase(), p.access_token);
     }
+    after = accounts.data.paging?.next ? (accounts.data.paging.cursors?.after ?? null) : null;
+    if (!after) break;
   }
 
   for (const [ref, alcIds] of groups) {

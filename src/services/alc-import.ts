@@ -9,7 +9,7 @@ import { logAudit, type AuditActor } from "./audit";
 
 /* ───────────────────────── Column mapping ───────────────────────── */
 
-export const IMPORT_FIELDS = ["originalExcelId", "alcCode", "alcName", "district", "memberName", "email", "facebook", "instagram", "youtube"] as const;
+export const IMPORT_FIELDS = ["originalExcelId", "alcCode", "alcName", "district", "memberName", "email", "facebookPageId", "facebook", "instagram", "youtube"] as const;
 
 /** Link columns: the ALC field, the platform and how it is labelled in messages. */
 const LINK_COLUMNS = [
@@ -30,10 +30,18 @@ const HEADER_ALIASES: Record<ImportField, string[]> = {
   // "Fackbook Link" is misspelled in the original source file.
   facebook: ["facebooklink", "fackbooklink", "facebook", "fb", "fblink", "facebookprofile", "facebookurl", "facebookpagelink", "facebookid"],
   instagram: ["instagramlink", "instagram", "insta", "ig", "instalink", "instagramprofile", "instagramurl", "instagramid"],
+  facebookPageId: ["facebookpageid", "fbpageid", "pageid", "facebookpageno", "pageidfacebook"],
   youtube: ["youtube", "youtubelink", "youtubechannel", "youtubechannellink", "youtubeurl", "yt", "ytlink", "ytchannel"],
 };
 
 const normHeader = (h: string) => h.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Facebook Page ID cell: digits only (Excel may show it as 1.35E+15 - then it cannot be trusted). */
+function pageIdCell(v: string | null): string | null {
+  if (!v || /e\+/i.test(v)) return null;
+  const digits = v.replace(/\D/g, "");
+  return /^\d{6,25}$/.test(digits) ? digits : null;
+}
 
 export function mapColumns(headers: string[]): { mapping: Partial<Record<ImportField, string>>; unmapped: string[] } {
   const mapping: Partial<Record<ImportField, string>> = {};
@@ -90,6 +98,7 @@ export interface AnalyzedRow {
   facebook: NormalizedLink;
   instagram: NormalizedLink;
   youtube: NormalizedLink;
+  facebookPageId: string | null;
   outcome: ImportRowOutcome;
   existingId: Types.ObjectId | null;
   /** Skip mode: existing ALC had no district and receives this row's district. */
@@ -227,6 +236,7 @@ export function analyzeRows(
       memberName: cleanText(get(values, "memberName")),
       email,
       ...links,
+      facebookPageId: pageIdCell(get(values, "facebookPageId")),
       outcome,
       existingId,
       messages,
@@ -374,6 +384,7 @@ export async function commitImport(analysis: ImportAnalysis, actor: AuditActor |
       facebook: profileFromLink(r.facebook, "IMPORT"),
       instagram: profileFromLink(r.instagram, "IMPORT"),
       youtube: profileFromLink(r.youtube, "IMPORT"),
+      facebookPageId: r.facebookPageId,
       isActive: true,
       originalImport: { batchId, fileName: analysis.fileName, rowNumber: r.rowNumber, importedAt: now, values: r.values },
       lastImportBatchId: batchId,
@@ -414,6 +425,7 @@ export async function commitImport(analysis: ImportAnalysis, actor: AuditActor |
     if (r.district) set.district = r.district;
     if (r.memberName) set.memberName = r.memberName;
     if (r.email) set.email = r.email;
+    if (r.facebookPageId) set.facebookPageId = r.facebookPageId;
     for (const { field, label } of LINK_COLUMNS) {
       // An empty cell never wipes a link that is already there.
       if (r[field].status === "MISSING") continue;

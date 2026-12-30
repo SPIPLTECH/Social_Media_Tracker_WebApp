@@ -19,6 +19,7 @@ export const AUDIT_ACTIONS = [
   "TRACKING_MARKED",
   "TRACKING_CLEARED",
   "ALC_DATA_RESET",
+  "FACEBOOK_PARTNER_LINKED",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

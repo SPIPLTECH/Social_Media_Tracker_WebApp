@@ -133,7 +133,7 @@ export function ImportPanel({ districts, districtLocked }: { districts: string[]
                   Choose file
                 </Button>
                 <p className="mt-2 text-xs text-slate-500">
-                  .xlsx or .csv, up to 5 MB. Columns: ALC Code, ALC Name, Instagram Link, Facebook Link, YouTube Link. Each centre needs at least one link; empty link cells are fine and can be filled later.
+                  .xlsx or .csv, up to 5 MB. Columns: ALC Code, ALC Name, Instagram Link, Facebook Link, YouTube Link, Facebook Page ID (optional, for Facebook access). Each centre needs at least one link; empty link cells are fine and can be filled later.
                 </p>
                 <a href="/alc-upload-template.xlsx" download className="mt-1 text-xs font-medium text-brand-700 hover:underline">
                   Download sample template

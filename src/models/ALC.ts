@@ -101,6 +101,19 @@ const FacebookConnectionSchema = new Schema(
   { _id: false },
 );
 
+/** Facebook Page the centre shared with the campaign's business portfolio as a partner (no Facebook Login needed). */
+const FacebookPartnerSchema = new Schema(
+  {
+    pageId: { type: String, default: null },
+    pageName: { type: String, default: null },
+    linkedAt: { type: Date, default: null },
+    /** Page id we asked access to (Business portfolio → client_pages request); linked once the centre approves. */
+    requestedPageId: { type: String, default: null },
+    requestedAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
 const ALCSchema = new Schema(
   {
     originalExcelId: { type: String, default: null, trim: true },
@@ -116,6 +129,8 @@ const ALCSchema = new Schema(
     memberName: { type: String, default: null, trim: true, maxlength: 120 },
     email: { type: String, default: null, trim: true, lowercase: true, maxlength: 200 },
     facebook: { type: SocialProfileSchema, default: () => ({}) },
+    /** Numeric Facebook Page ID (Page → About → Page transparency), used to request partner access. */
+    facebookPageId: { type: String, default: null, trim: true, maxlength: 30 },
     instagram: { type: SocialProfileSchema, default: () => ({}) },
     youtube: { type: SocialProfileSchema, default: () => ({}) },
     instagramSync: { type: InstagramSyncSchema, default: () => ({}) },
@@ -124,6 +139,7 @@ const ALCSchema = new Schema(
     /** Facebook via public-data provider (Meta's API gives no access to other people's Facebook). */
     facebookSync: { type: PublicSyncSchema, default: () => ({}) },
     facebookConnection: { type: FacebookConnectionSchema, default: () => ({}) },
+    facebookPartner: { type: FacebookPartnerSchema, default: () => ({}) },
     youtubeSync: { type: YoutubeSyncSchema, default: () => ({}) },
     /** SHA-256 hash of the member submission token (Phase 3). The token itself is never stored. */
     submissionTokenHash: { type: String, default: null, select: false },

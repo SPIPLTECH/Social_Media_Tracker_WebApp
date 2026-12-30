@@ -55,6 +55,12 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
             Connect Facebook Page
           </button>
         </form>
+        <p className="mt-5 text-center text-sm text-slate-500">
+          Facebook login not working?{" "}
+          <a href="/partner" className="font-medium text-brand-700 underline">
+            Share your Page as a partner instead
+          </a>
+        </p>
       </div>
     </div>
   );

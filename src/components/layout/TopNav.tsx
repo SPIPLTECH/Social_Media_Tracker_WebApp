@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Building2, CalendarDays, FileUp, Home, Layers, LayoutDashboard, LogIn, LogOut, Map, Menu, X } from "lucide-react";
+import { BarChart3, Building2, CalendarDays, FileUp, Handshake, Home, Layers, LayoutDashboard, LogIn, LogOut, Map, Menu, X } from "lucide-react";
 import { apiFetch } from "@/lib/client/api";
 import { homePath, navItems, viewMode, type RoleLike } from "@/lib/roles";
 import { useToast } from "@/components/ui/Toast";
@@ -20,6 +20,7 @@ const ICONS: Record<string, typeof Home> = {
   "/tracking": CalendarDays,
   "/alcs": Building2,
   "/imports": FileUp,
+  "/facebook-pages": Handshake,
 };
 
 const ROLE_LABEL = { SUPER: "Super admin", MRCU: "Regional · MRCU", DCU: "District · DCU" } as const;

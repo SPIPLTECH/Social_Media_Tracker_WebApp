@@ -7,9 +7,7 @@
  *   1. Meta API check of Instagram Business/Creator accounts (free) during INSTAGRAM_ACTIVE_HOURS,
  *      a few accounts per tick so the calls are spread across the day
  *   2. Facebook Pages via Meta's Graph API (FACEBOOK_ACTIVE_HOURS; each Page every FACEBOOK_RECHECK_MINUTES)
- *   3. Collect finished public-data (Apify) checks, if Apify is enabled
- *   3. Start Facebook checks at the APIFY_RUN_AT_HOURS slots (IST), skipping ALCs that already
- *      posted today and recently-hidden profiles, and stopping at APIFY_MONTHLY_BUDGET_USD.
+ *   3. YouTube channels via the YouTube Data API
  * Everything is idempotent, so restarting the worker (or running it twice) is safe.
  */
 import "dotenv/config";
@@ -19,8 +17,10 @@ import { connectDB } from "../src/lib/db";
 import { getMetaConfig } from "../src/lib/meta";
 import { runInstagramSync } from "../src/services/instagram-sync";
 import { getFacebookGraphConfig, runFacebookGraphSync } from "../src/services/facebook-graph-sync";
+import { linkApprovedPartnerPages } from "../src/services/facebook-partner";
+import { syncCentralPages } from "../src/services/facebook-central";
 import { getYoutubeConfig, runYoutubeSync } from "../src/services/youtube-sync";
-import { collectPublicSyncs, startPublicSync, withinActiveHours } from "../src/services/public-sync";
+import { withinActiveHours } from "../src/lib/dates";
 
 const INTERVAL_MS = Math.max(2, Number(process.env.WORKER_INTERVAL_MINUTES) || 10) * 60_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -60,6 +60,9 @@ async function tick() {
   }
   // Facebook Pages via Meta's Graph API (own/partner Pages now; all public Pages once PPCA is approved).
   if (getFacebookGraphConfig() && Date.now() > metaBlockedUntil && withinActiveHours(process.env.FACEBOOK_ACTIVE_HOURS ?? "7-23")) {
+    const c = await syncCentralPages().catch(() => null);
+    if (c?.status === "OK" && (c.linked || c.pending)) parts.push(`central account: ${c.linked} linked, ${c.pending} waiting for an ALC`);
+    await linkApprovedPartnerPages().catch(() => null);
     const f = await runFacebookGraphSync({ timeBudgetMs: 120_000 });
     parts.push(`facebook api: ${f.pagesOk}/${f.pagesChecked} read, ${f.newPosts} new${f.waitingForApproval ? `, ${f.waitingForApproval} waiting for Meta approval` : ""}${f.stopReason ? ` (${f.stopReason})` : ""}`);
   }
@@ -67,12 +70,6 @@ async function tick() {
   if (getYoutubeConfig() && withinActiveHours(process.env.YOUTUBE_ACTIVE_HOURS ?? "7-23")) {
     const y = await runYoutubeSync({ timeBudgetMs: 120_000 });
     parts.push(`youtube: ${y.channelsOk}/${y.channelsChecked} read, ${y.newVideos} new${y.stopReason ? ` (${y.stopReason})` : ""}`);
-  }
-  for (const c of await collectPublicSyncs()) parts.push(`${c.platform.toLowerCase()}: +${c.newPosts} posts (${c.withPosts} profiles)`);
-  for (const p of ["INSTAGRAM", "FACEBOOK"] as const) {
-    const s = await startPublicSync(p, { trigger: "CRON" });
-    if (s.started) parts.push(`${p.toLowerCase()} check started (${(s as { profiles: number }).profiles} profiles)`);
-    else if (s.reason && !/not enabled|Next scheduled check/.test(s.reason)) parts.push(`${p.toLowerCase()}: ${s.reason}`);
   }
   console.log(`[${stamp()}] ${parts.length ? parts.join(" | ") : "nothing due"}`);
 }

@@ -2,9 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { apiFetch } from "@/lib/client/api";
-import { AlertTriangle, ArrowDown, Check, Link2, Pencil, Search, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, Pencil, Search, X } from "lucide-react";
 
 export interface AlcRow {
   _id: string;
@@ -37,8 +35,6 @@ const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("
 
 const PLATFORM_NAMES: Record<string, string> = { IG: "Instagram", FB: "Facebook", YT: "YouTube" };
 
-/** IST calendar day, as used by the tracking data. */
-const istToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 const TODAY_LABEL: Record<string, string> = {
   POSTED: "Posted today",
@@ -149,8 +145,7 @@ export function AlcBoard({
             <X className="size-3.5" aria-hidden />
           </button>
         )}
-        <CopyConnectLink />
-        <label className="relative w-full sm:w-64">
+        <label className="relative w-full sm:ml-auto sm:w-64">
           <span className="sr-only">Search ALCs</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code" className="input rounded-xl pl-9" />
@@ -233,30 +228,5 @@ export function AlcBoard({
         </table>
       </div>
     </section>
-  );
-}
-
-/** Copies the public "Connect Facebook Page" link for DCUs to send to their centres. */
-function CopyConnectLink() {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    const link = `${window.location.origin}/connect`;
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      window.prompt("Copy this link", link);
-    }
-  }
-  return (
-    <button
-      onClick={copy}
-      title="Send this link to centres so they can connect their Facebook Page"
-      className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-50 px-3 text-sm font-medium text-brand-700 hover:bg-brand-100"
-    >
-      {copied ? <Check className="size-4" aria-hidden /> : <Link2 className="size-4" aria-hidden />}
-      {copied ? "Link copied" : "Copy Facebook connect link"}
-    </button>
   );
 }

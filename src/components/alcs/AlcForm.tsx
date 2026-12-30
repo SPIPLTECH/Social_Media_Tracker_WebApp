@@ -10,6 +10,7 @@ export interface AlcFormValues {
   facebookUrl: string;
   instagramUrl: string;
   youtubeUrl: string;
+  facebookPageId?: string;
   reviewNotes?: string;
 }
 
@@ -85,6 +86,12 @@ export function AlcForm({
         </div>
         {allErrors.links && <p className="text-xs text-red-600">{allErrors.links}</p>}
       </fieldset>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          {field("facebookPageId", "Facebook Page ID (optional)", { inputMode: "numeric", placeholder: "e.g. 1355702270968127" })}
+          <p className="mt-1 text-xs text-slate-500">Page → About → Page transparency → Page ID. Needed to request Facebook access for tracking.</p>
+        </div>
+      </div>
       {mode === "edit" && (
         <div>
           <label htmlFor="reviewNotes" className="label">

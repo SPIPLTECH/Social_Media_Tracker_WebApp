@@ -5,7 +5,9 @@ import { SyncRun } from "@/models/SyncRun";
 import { runInstagramSync } from "@/services/instagram-sync";
 import { getFacebookGraphConfig, runFacebookGraphSync } from "@/services/facebook-graph-sync";
 import { getYoutubeConfig, runYoutubeSync } from "@/services/youtube-sync";
-import { collectPublicSyncs, startPublicSync, withinActiveHours } from "@/services/public-sync";
+import { linkApprovedPartnerPages } from "@/services/facebook-partner";
+import { syncCentralPages } from "@/services/facebook-central";
+import { withinActiveHours } from "@/lib/dates";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -15,8 +17,6 @@ export const maxDuration = 60;
  *  1. Meta API check of a batch of Instagram Business/Creator accounts (free; INSTAGRAM_ACTIVE_HOURS).
  *  2. Facebook Pages via Meta's Graph API (official; all public Pages once PPCA is approved).
  *  3. YouTube channels via the YouTube Data API.
- *  4. Collect finished public-data (Apify) runs, if Apify is enabled.
- *  3. Start Facebook checks at the APIFY_RUN_AT_HOURS slots, within APIFY_MONTHLY_BUDGET_USD.
  * Every step is idempotent, so repeated or overlapping calls are safe.
  */
 /** Settings the scheduled sync needs. Only names are ever reported, never values. */
@@ -54,6 +54,9 @@ async function run(req: Request) {
 
   if (getFacebookGraphConfig() && withinActiveHours(process.env.FACEBOOK_ACTIVE_HOURS ?? "7-23")) {
     try {
+      // Pages centres approved since we requested access are linked first, then read in the same run.
+      result.facebookCentral = await syncCentralPages();
+      result.facebookPartners = await linkApprovedPartnerPages({ limit: 10 });
       result.facebookApi = await runFacebookGraphSync({ timeBudgetMs: 12_000 });
     } catch (err) {
       result.facebookApiError = err instanceof Error ? err.message : String(err);
@@ -66,16 +69,6 @@ async function run(req: Request) {
     } catch (err) {
       result.youtubeApiError = err instanceof Error ? err.message : String(err);
     }
-  }
-
-  try {
-    result.publicCollected = await collectPublicSyncs();
-    result.publicStarted = {
-      instagram: await startPublicSync("INSTAGRAM", { trigger: "CRON" }),
-      facebook: await startPublicSync("FACEBOOK", { trigger: "CRON" }),
-    };
-  } catch (err) {
-    result.publicError = err instanceof Error ? err.message : String(err);
   }
   return ok(result);
 }

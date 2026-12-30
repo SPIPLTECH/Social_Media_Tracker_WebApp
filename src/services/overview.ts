@@ -265,6 +265,8 @@ export async function activitySeries(scope: Record<string, unknown>, days = 30) 
     const d = r.district ?? "";
     const row = (byDistrict[d] ??= t.days.map(() => 0));
     r.week.forEach((w, i) => {
+      // Nothing is counted before the campaign start (CAMPAIGN_START_DATE).
+      if (w.day < start) return;
       const ig = w.instagram === "POSTED";
       const fb = w.facebook === "POSTED";
       const yt = w.youtube === "POSTED";

@@ -1,10 +1,13 @@
 # Meta App Review: "Connect Facebook Page" (pages_show_list, pages_read_engagement)
 
-App **"Social Media App"** (ID 1152074674494249), business portfolio **Soft Polynomials (India) Private Limited** (verified).
+Submit on app **"Social Media"** (ID 927374803737263, already Live), business portfolio **Soft Polynomials (India)
+Private Limited** (verified, ID 1119226304158250). The site's Connect flow uses this app (Vercel: FB_APP_ID,
+FB_APP_SECRET, FB_LOGIN_CONFIG_ID).
 Live URL: `https://socialmediatrackerwebapp.vercel.app`
 
-Meta only lets this app go Live after this review is approved. Until then only people with a role on the app
-(App roles → Roles) can use Facebook Login; everyone else sees "App not active".
+Until pages_show_list and pages_read_engagement have **Advanced access**, Facebook Login works only for people with a
+role on the app; everyone else sees "Feature unavailable". (The other app, "Social Media App" 1152074674494249, is in
+Development mode and cannot go Live before an approved review; it shows "App not active".)
 
 ---
 

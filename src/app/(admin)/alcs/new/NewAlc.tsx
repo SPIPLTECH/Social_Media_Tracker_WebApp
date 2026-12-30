@@ -36,7 +36,7 @@ export function NewAlc({ defaultDistrict = "", lockDistrict = false }: { default
       <Card className="max-w-3xl p-5">
         <AlcForm
           mode="create"
-          initial={{ alcCode: "", alcName: "", district: defaultDistrict, facebookUrl: "", instagramUrl: "", youtubeUrl: "" }}
+          initial={{ alcCode: "", alcName: "", district: defaultDistrict, facebookUrl: "", instagramUrl: "", youtubeUrl: "", facebookPageId: "" }}
           lockDistrict={lockDistrict}
           submitting={submitting}
           serverErrors={serverErrors}

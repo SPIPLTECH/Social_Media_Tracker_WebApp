@@ -36,6 +36,7 @@ export async function createAlc(input: CreateInput, actor: AuditActor, request: 
     facebook: profileFromLink(normalizeFacebookLink(input.facebookUrl), "ADMIN"),
     instagram: profileFromLink(normalizeInstagramLink(input.instagramUrl), "ADMIN"),
     youtube: profileFromLink(normalizeLink("YOUTUBE", input.youtubeUrl), "ADMIN"),
+    facebookPageId: input.facebookPageId ?? null,
     createdBy: oid(String(actor._id)),
     updatedBy: oid(String(actor._id)),
   });
@@ -54,7 +55,7 @@ export async function updateAlc(id: string, input: UpdateInput, actor: AuditActo
   }
 
   const changes: { field: string; from: unknown; to: unknown }[] = [];
-  const setText = (field: "alcName" | "district" | "memberName" | "email" | "reviewNotes", value: string | null | undefined) => {
+  const setText = (field: "alcName" | "district" | "memberName" | "email" | "reviewNotes" | "facebookPageId", value: string | null | undefined) => {
     if (value === undefined) return;
     const before = current.get(field) ?? null;
     if (before !== value) {
@@ -67,6 +68,7 @@ export async function updateAlc(id: string, input: UpdateInput, actor: AuditActo
   setText("memberName", input.memberName);
   setText("email", input.email);
   setText("reviewNotes", input.reviewNotes);
+  setText("facebookPageId", input.facebookPageId);
 
   const setLink = (field: ProfileField, value: string | null | undefined) => {
     if (value === undefined) return;

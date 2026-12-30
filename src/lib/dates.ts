@@ -38,3 +38,17 @@ export function dayRange(from: string, to: string): string[] {
 export function formatDay(day: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", { ...opts, timeZone: "UTC" });
 }
+
+/** Current IST hour (0-23). */
+export function istHour(now = new Date()): number {
+  return new Date(now.getTime() + 5.5 * 3600_000).getUTCHours();
+}
+
+/** "7-23" -> allowed from 07:00 to 22:59 IST. Empty/invalid = always. */
+export function withinActiveHours(spec = "7-23", now = new Date()): boolean {
+  const m = /^(\d{1,2})-(\d{1,2})$/.exec(spec.trim());
+  if (!m) return true;
+  const [from, to] = [Number(m[1]), Number(m[2])];
+  const h = istHour(now);
+  return from <= to ? h >= from && h < to : h >= from || h < to;
+}

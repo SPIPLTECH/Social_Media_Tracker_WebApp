@@ -32,6 +32,8 @@ interface Detail {
     email: string | null;
     isActive: boolean;
     reviewNotes: string | null;
+    facebookPageId?: string | null;
+    facebookPartner?: { pageId?: string | null; pageName?: string | null; requestedPageId?: string | null; requestedAt?: string | null } | null;
     facebook: Profile;
     instagram: Profile;
     youtube?: Profile;
@@ -156,6 +158,7 @@ export function AlcDetail({ id, canEdit }: { id: string; canEdit: boolean }) {
                 facebookUrl: alc.facebook.url ?? alc.facebook.raw ?? "",
                 instagramUrl: alc.instagram.url ?? alc.instagram.raw ?? "",
                 youtubeUrl: alc.youtube?.url ?? alc.youtube?.raw ?? "",
+                facebookPageId: alc.facebookPageId ?? "",
                 reviewNotes: alc.reviewNotes ?? "",
               }}
               submitting={busy === "save"}

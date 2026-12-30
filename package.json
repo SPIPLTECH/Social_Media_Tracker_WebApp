@@ -12,10 +12,10 @@
     "alcs:import": "tsx scripts/import-alcs.ts",
     "meta:setup": "tsx scripts/meta-setup.ts",
     "instagram:sync": "tsx scripts/instagram-sync.ts",
-    "public:sync": "tsx scripts/public-sync.ts",
     "worker": "tsx scripts/worker.ts",
     "alcs:reset": "tsx scripts/reset-alc-data.ts",
-    "backfill:campaign": "tsx scripts/backfill-campaign.ts"
+    "backfill:campaign": "tsx scripts/backfill-campaign.ts",
+    "fb:import-central": "tsx scripts/import-central-pages.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

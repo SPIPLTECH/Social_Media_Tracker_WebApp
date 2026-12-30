@@ -31,6 +31,14 @@ export const createAlcSchema = z.object({
   facebookUrl: optionalText(500),
   instagramUrl: optionalText(500),
   youtubeUrl: optionalText(500),
+  /** Digits only (spaces and other characters are removed); empty clears it. */
+  facebookPageId: z
+    .string()
+    .trim()
+    .max(40)
+    .nullish()
+    .transform((v) => (v ? v.replace(/\D/g, "") || null : null))
+    .refine((v) => v === null || /^\d{6,25}$/.test(v), "Facebook Page ID is a number of 6-25 digits"),
 });
 
 export const updateAlcSchema = createAlcSchema

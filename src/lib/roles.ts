@@ -31,6 +31,7 @@ const DCU_NAV: NavItem[] = [
   { href: "/dcu", label: "Dashboard" },
   { href: "/tracking", label: "Daily Tracking" },
   { href: "/alcs", label: "ALCs" },
+  { href: "/facebook-pages", label: "Facebook Pages" },
   { href: "/imports", label: "Upload list" },
 ];
 
@@ -41,6 +42,7 @@ const REGIONAL_NAV: NavItem[] = [
   { href: "/status", label: "Daily Status" },
   { href: "/tracking", label: "Daily Tracking" },
   { href: "/alcs", label: "ALCs" },
+  { href: "/facebook-pages", label: "Facebook Pages" },
   { href: "/imports", label: "Upload list" },
 ];
 
