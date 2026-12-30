@@ -216,7 +216,7 @@ describe("Daily tracking", () => {
     // Before any DCU checks: Facebook is "to check" for everyone.
     let data = await getDailyTracking({ date: today, page: 1, pageSize: 50 }, {});
     let byCode = Object.fromEntries(data.items.map((r) => [r.alcCode, r]));
-    expect(byCode["6001"]).toMatchObject({ status: "POSTED", instagram: { status: "POSTED", source: "API" }, facebook: { status: "NOT_CHECKED" } });
+    expect(byCode["6001"]).toMatchObject({ status: "POSTED", instagram: { status: "POSTED", source: "API" }, facebook: { status: "NOT_CONNECTED" } });
     expect(byCode["6001"].instagram.posts[0]).toMatchObject({ productType: "REELS", permalink: "https://www.instagram.com/reel/X1/", likeCount: 3 });
     expect(byCode["6002"]).toMatchObject({ status: "TO_CHECK", instagram: { status: "NO_POST_YET" } });
     expect(byCode["6003"]).toMatchObject({ status: "TO_CHECK", instagram: { status: "NOT_TRACKABLE" } });

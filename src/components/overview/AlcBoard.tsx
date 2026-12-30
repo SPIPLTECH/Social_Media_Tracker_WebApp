@@ -42,7 +42,7 @@ const TODAY_LABEL: Record<string, string> = {
   NO_POST_YET: "Not posted yet today",
   NOT_POSTED: "Not posted",
   NOT_TRACKABLE: "Personal or private account - Meta can't read it automatically",
-  NOT_CONNECTED: "Facebook Page not connected - send the centre the /connect link",
+  NOT_CONNECTED: "Facebook not connected - the centre must give Page access to Mkcl Vidarbha East",
   NOT_CHECKED: "Not checked yet",
   UNAVAILABLE: "Not checked yet",
   NO_ACCOUNT: "No account",
@@ -75,11 +75,14 @@ function PlatformChip({ label, status, href, connected = false }: { label: strin
 export function AlcBoard({
   items: allItems,
   showDistrict,
+  showTotals = true,
   district = null,
   onClearDistrict,
 }: {
   items: AlcRow[];
   showDistrict: boolean;
+  /** "Total posts" column (hidden for a single-district DCU). */
+  showTotals?: boolean;
   /** Only show ALCs of this district (chosen on the dashboard's district strip). */
   district?: string | null;
   onClearDistrict?: () => void;
@@ -87,7 +90,7 @@ export function AlcBoard({
   const items = useMemo(() => (district ? allItems.filter((a) => a.district === district) : allItems), [allItems, district]);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
-  const [sort, setSort] = useState<SortKey>("posts");
+  const [sort, setSort] = useState<SortKey>(showTotals ? "posts" : "lastPostDate");
 
   const postedCount = items.filter((a) => a.todayStatus === "POSTED").length;
   const rows = useMemo(() => {
@@ -161,7 +164,7 @@ export function AlcBoard({
               <th className="px-4 py-3 text-right font-medium">Instagram</th>
               <th className="px-4 py-3 text-right font-medium">Facebook</th>
               <th className="px-4 py-3 text-right font-medium">YouTube</th>
-              {th("posts", "Total posts")}
+              {showTotals && th("posts", "Total posts")}
               {th("views", "Views")}
               {th("lastPostDate", "Last post")}
               <th className="px-4 py-3" aria-label="Actions" />
@@ -202,7 +205,7 @@ export function AlcBoard({
                 <td className="px-4 py-3 text-right text-slate-600">{fmt(a.instagramPosts)}</td>
                 <td className="px-4 py-3 text-right text-slate-600">{fmt(a.facebookPosts)}</td>
                 <td className="px-4 py-3 text-right text-slate-600">{fmt(a.youtubePosts ?? 0)}</td>
-                <td className="px-4 py-3 text-right font-semibold text-slate-900">{fmt(a.posts)}</td>
+                {showTotals && <td className="px-4 py-3 text-right font-semibold text-slate-900">{fmt(a.posts)}</td>}
                 <td className="px-4 py-3 text-right text-slate-600">{fmt(a.views)}</td>
                 <td className="px-4 py-3 text-right text-slate-500">{a.lastPostDate ? shortDate(a.lastPostDate) : "—"}</td>
                 <td className="px-4 py-3 text-right">
@@ -219,7 +222,7 @@ export function AlcBoard({
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-5 py-14 text-center text-slate-500">
+                <td colSpan={showTotals ? 9 : 8} className="px-5 py-14 text-center text-slate-500">
                   {items.length === 0 ? "No ALCs yet. Upload your ALC list." : "No ALCs match."}
                 </td>
               </tr>

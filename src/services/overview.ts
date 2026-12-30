@@ -6,7 +6,6 @@ import { addDays, dayRange, istDay } from "@/lib/dates";
 import { CAMPAIGN_DISTRICTS } from "@/lib/districts";
 import { campaignPostFilter } from "@/lib/campaign";
 import { getDailyTracking } from "./tracking";
-import { WAITING_FOR_PPCA } from "./facebook-graph-sync";
 
 /**
  * Aggregates for the overview, district and ALC pages. Only measured data is used:
@@ -98,6 +97,54 @@ async function alcTotals(alcIds: Types.ObjectId[], days: number | null) {
   return map;
 }
 
+/**
+ * Posts counted more than once because several ALCs registered the same account. Per-ALC totals keep them
+ * (each ALC did "post"), but district and overall totals must count every post once. Returns what to
+ * subtract per district and overall.
+ */
+async function sharedPostExtras(alcDistrict: Map<string, string>, days: number | null) {
+  const from = days ? addDays(istDay(), -(days - 1)) : campaignStart();
+  const ids = [...alcDistrict.keys()].map((id) => new Types.ObjectId(id));
+  const groups = ids.length
+    ? await SocialPost.aggregate<{ _id: { platform: string; externalId: string }; alcIds: Types.ObjectId[]; views: number; likes: number; comments: number }>([
+        { $match: { alcId: { $in: ids }, publishedDate: { $gte: from }, ...campaignPostFilter() } },
+        {
+          $group: {
+            _id: { platform: "$platform", externalId: "$externalId" },
+            alcIds: { $push: "$alcId" },
+            views: { $first: { $ifNull: ["$viewCount", 0] } },
+            likes: { $first: { $ifNull: ["$likeCount", 0] } },
+            comments: { $first: { $ifNull: ["$commentsCount", 0] } },
+          },
+        },
+        { $match: { "alcIds.1": { $exists: true } } },
+      ])
+    : [];
+  const byDistrict = new Map<string, Totals>();
+  const overall = emptyTotals();
+  const take = (t: Totals, n: number, g: (typeof groups)[number]) => {
+    t.posts += n;
+    t.views += n * g.views;
+    t.likes += n * g.likes;
+    t.comments += n * g.comments;
+  };
+  for (const g of groups) {
+    take(overall, g.alcIds.length - 1, g);
+    const perDistrict = new Map<string, number>();
+    for (const id of g.alcIds) {
+      const d = alcDistrict.get(String(id)) ?? "";
+      perDistrict.set(d, (perDistrict.get(d) ?? 0) + 1);
+    }
+    for (const [d, n] of perDistrict) {
+      if (n < 2) continue;
+      const t = byDistrict.get(d) ?? emptyTotals();
+      take(t, n - 1, g);
+      byDistrict.set(d, t);
+    }
+  }
+  return { byDistrict, overall };
+}
+
 export async function districtOverview(scope: Record<string, unknown>, days: number | null = 30) {
   const today = istDay();
   const [alcs, tracking] = await Promise.all([
@@ -132,11 +179,30 @@ export async function districtOverview(scope: Record<string, unknown>, days: num
     if (d) d.postedToday += 1;
   }
 
+  // A post of an account shared by several ALCs counts once in district and overall totals.
+  const extras = await sharedPostExtras(new Map(alcs.map((a) => [String(a._id), a.district ?? ""])), days);
+  for (const [name, x] of extras.byDistrict) {
+    const d = byDistrict.get(name);
+    if (!d) continue;
+    d.posts -= x.posts;
+    d.views -= x.views;
+    d.likes -= x.likes;
+    d.comments -= x.comments;
+  }
   const districts = [...byDistrict.values()];
-  const totals = districts.reduce(
+  const summed = districts.reduce(
     (acc, d) => ({ alcs: acc.alcs + d.alcs, postedToday: acc.postedToday + d.postedToday, posts: acc.posts + d.posts, views: acc.views + d.views, likes: acc.likes + d.likes, comments: acc.comments + d.comments }),
     { alcs: 0, postedToday: 0, ...emptyTotals() },
   );
+  // Shared across districts too: remove what the per-district step did not already remove.
+  const within = [...extras.byDistrict.values()].reduce((a, x) => ({ posts: a.posts + x.posts, views: a.views + x.views, likes: a.likes + x.likes, comments: a.comments + x.comments }), emptyTotals());
+  const totals = {
+    ...summed,
+    posts: summed.posts - (extras.overall.posts - within.posts),
+    views: summed.views - (extras.overall.views - within.views),
+    likes: summed.likes - (extras.overall.likes - within.likes),
+    comments: summed.comments - (extras.overall.comments - within.comments),
+  };
   return {
     today,
     periodDays: days,
@@ -155,8 +221,8 @@ export function trackingIssues(r: TrackingRow, facebookConnection: string | null
   else if (r.instagram.sync.status === "NOT_PROFESSIONAL") issues.push("Instagram is a personal account - switch to Professional (free)");
   if (r.facebook.linkStatus === "MISSING" || r.facebook.linkStatus === "INVALID") issues.push("Facebook link missing or wrong");
   else if (/Not a Facebook Page link/.test(fbError)) issues.push("Facebook link is a post/reel link - add the Page link");
-  if (facebookConnection === "EXPIRED") issues.push("Facebook connection expired - ask the centre to reconnect at /connect");
-  else if (facebookConnection !== "CONNECTED" && fbError === WAITING_FOR_PPCA) issues.push("Facebook not connected - send the centre the /connect link");
+  if (facebookConnection === "EXPIRED") issues.push("Facebook Page access was removed - ask the centre to give Page access to Mkcl Vidarbha East again");
+  else if (facebookConnection !== "CONNECTED" && r.facebook.profileUrl) issues.push("Facebook not connected - the centre must give Page access to Mkcl Vidarbha East");
   if (r.facebook.sync.status === "NO_DATA") issues.push("Facebook page not visible (private or removed)");
   return issues;
 }
@@ -254,7 +320,9 @@ export async function activitySeries(scope: Record<string, unknown>, days = 30) 
     (
       await SocialPost.aggregate<{ _id: string; views: number }>([
         { $match: { alcId: { $in: ids }, publishedDate: { $gte: t.days[0] > start ? t.days[0] : start }, ...campaignPostFilter() } },
-        { $group: { _id: "$publishedDate", views: { $sum: { $ifNull: ["$viewCount", 0] } } } },
+        // A post of an account shared by several ALCs counts once.
+        { $group: { _id: { day: "$publishedDate", platform: "$platform", externalId: "$externalId" }, views: { $first: { $ifNull: ["$viewCount", 0] } } } },
+        { $group: { _id: "$_id.day", views: { $sum: "$views" } } },
       ])
     ).map((v) => [v._id, v.views]),
   );

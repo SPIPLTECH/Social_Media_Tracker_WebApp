@@ -418,7 +418,7 @@ function statusHint(platform: Platform, status: DayStatus): string | undefined {
   if (platform === "INSTAGRAM" && status === "NOT_TRACKABLE")
     return "Meta's API reads only Instagram Business/Creator accounts, even if a personal profile is public. Ask the centre to switch to a Professional account (free, 1 minute) - then it is tracked automatically. Until then, tick Posted / No.";
   if (status === "NO_HASHTAG") return "Posted, but no post had #AISobatShikuya, #VidarbhaAIAwareness or #MissionAIReady, so it is not counted. Ask the centre to add one of these hashtags (editing the caption is enough).";
-  if (status === "NOT_CONNECTED") return "This Facebook Page is not connected yet. Send the centre the /connect link (Dashboard -> Copy Facebook connect link).";
+  if (status === "NOT_CONNECTED") return "Facebook Page not connected yet. The centre must give Page access to Mkcl Vidarbha East (Page settings → Page access); it is tracked automatically after that.";
   if (status === "NOT_TRACKABLE") return "The profile is private, empty or was not found.";
   return undefined;
 }

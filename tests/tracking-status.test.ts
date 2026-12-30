@@ -102,3 +102,15 @@ describe("Facebook Pages we cannot read yet", () => {
     expect(rowStatus("NO_POST_YET", "NOT_CONNECTED")).toBe("TO_CHECK");
   });
 });
+
+describe("Facebook only for linked Pages", () => {
+  it("shows NOT_CONNECTED unless the Page is linked, a post was found or a DCU ticked it", async () => {
+    const { facebookOnlyIfConnected } = await import("@/services/tracking");
+    expect(facebookOnlyIfConnected({ status: "NO_POST_YET", source: "API" }, false)).toEqual({ status: "NOT_CONNECTED", source: null });
+    expect(facebookOnlyIfConnected({ status: "NOT_CHECKED", source: null }, false)).toEqual({ status: "NOT_CONNECTED", source: null });
+    expect(facebookOnlyIfConnected({ status: "NO_POST_YET", source: "API" }, true)).toEqual({ status: "NO_POST_YET", source: "API" });
+    expect(facebookOnlyIfConnected({ status: "POSTED", source: "API" }, false)).toEqual({ status: "POSTED", source: "API" });
+    expect(facebookOnlyIfConnected({ status: "NOT_POSTED", source: "MANUAL" }, false)).toEqual({ status: "NOT_POSTED", source: "MANUAL" });
+    expect(facebookOnlyIfConnected({ status: "NO_ACCOUNT", source: null }, false)).toEqual({ status: "NO_ACCOUNT", source: null });
+  });
+});

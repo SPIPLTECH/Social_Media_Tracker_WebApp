@@ -87,6 +87,15 @@ export function platformStatus(
   return { status: auto, source: auto === "NOT_CHECKED" || auto === "NOT_TRACKABLE" || auto === "NOT_CONNECTED" ? null : "API" };
 }
 
+/**
+ * Facebook is read only for Pages linked to the campaign (central account / connect / partner). For any
+ * other ALC the day shows NOT_CONNECTED, unless a post was found anyway or a DCU ticked it.
+ */
+export function facebookOnlyIfConnected(s: { status: DayStatus; source: "API" | "MANUAL" | null }, connected: boolean): { status: DayStatus; source: "API" | "MANUAL" | null } {
+  if (connected || s.source === "MANUAL" || s.status === "POSTED" || s.status === "NO_ACCOUNT" || s.status === "FUTURE") return s;
+  return { status: "NOT_CONNECTED", source: null };
+}
+
 export const instagramStatus = platformStatus;
 export const facebookStatus = platformStatus;
 
@@ -163,6 +172,8 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
     instagramSync: 1,
     instagramPublicSync: 1,
     facebookSync: 1,
+    "facebookConnection.status": 1,
+    "facebookPartner.pageId": 1,
   })
     .collation({ locale: "en", strength: 2 })
     .sort({ alcCode: 1 })
@@ -222,7 +233,8 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
     const igManual = manual.get(`${id}|INSTAGRAM|${query.date}`) ?? null;
     const fbManual = manual.get(`${id}|FACEBOOK|${query.date}`) ?? null;
     const ig = platformStatus(query.date, today, n(counts, id, "INSTAGRAM", query.date), igSync, igManual, a.instagram, n(others, id, "INSTAGRAM", query.date));
-    const fb = platformStatus(query.date, today, n(counts, id, "FACEBOOK", query.date), fbSync, fbManual, a.facebook, n(others, id, "FACEBOOK", query.date));
+    const fbConnected = a.facebookConnection?.status === "CONNECTED" || !!a.facebookPartner?.pageId;
+    const fb = facebookOnlyIfConnected(platformStatus(query.date, today, n(counts, id, "FACEBOOK", query.date), fbSync, fbManual, a.facebook, n(others, id, "FACEBOOK", query.date)), fbConnected);
     const ytSync = a.youtubeSync ?? null;
     const ytPosts = postsOnDate.get(`${id}|YOUTUBE`) ?? [];
     const ytManual = manual.get(`${id}|YOUTUBE|${query.date}`) ?? null;
@@ -267,7 +279,7 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
         return {
           day: d,
           instagram: platformStatus(d, today, igN, igSync, manual.get(`${id}|INSTAGRAM|${d}`) ?? null, a.instagram, n(others, id, "INSTAGRAM", d)).status,
-          facebook: platformStatus(d, today, fbN, fbSync, manual.get(`${id}|FACEBOOK|${d}`) ?? null, a.facebook, n(others, id, "FACEBOOK", d)).status,
+          facebook: facebookOnlyIfConnected(platformStatus(d, today, fbN, fbSync, manual.get(`${id}|FACEBOOK|${d}`) ?? null, a.facebook, n(others, id, "FACEBOOK", d)), fbConnected).status,
           youtube: platformStatus(d, today, ytN, ytSync, manual.get(`${id}|YOUTUBE|${d}`) ?? null, a.youtube ?? { status: "MISSING" }, n(others, id, "YOUTUBE", d)).status,
           instagramPosts: igN,
           facebookPosts: fbN,

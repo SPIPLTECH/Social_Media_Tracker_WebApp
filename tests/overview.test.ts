@@ -120,3 +120,30 @@ describe("overview aggregates", () => {
     expect(single.totalAlcs).toBe(1);
   });
 });
+
+describe("shared accounts", () => {
+  it("count a shared post once in district and overall totals, but for each ALC", async () => {
+    const { districtOverview, alcPerformance } = await import("@/services/overview");
+    const { ALC } = await import("@/models/ALC");
+    const { SocialPost } = await import("@/models/SocialPost");
+    const { istDay } = await import("@/lib/dates");
+    await Promise.all([ALC.deleteMany({}), SocialPost.deleteMany({})]);
+    const a = await ALC.create({ alcCode: "9601", alcName: "A", district: "Nagpur" });
+    const b = await ALC.create({ alcCode: "9602", alcName: "B", district: "Nagpur" });
+    const c = await ALC.create({ alcCode: "9603", alcName: "C", district: "Wardha" });
+    const day = istDay();
+    const post = (alcId: import("mongoose").Types.ObjectId, externalId: string, views: number) =>
+      SocialPost.create({ platform: "INSTAGRAM", alcId, externalId, accountHandle: "x", publishedAt: new Date(), publishedDate: day, viewCount: views, firstSeenAt: new Date(), lastSeenAt: new Date() });
+    await post(a._id, "shared", 100);
+    await post(b._id, "shared", 100);
+    await post(c._id, "shared", 100);
+    await post(a._id, "own", 10);
+    const o = await districtOverview({}, null);
+    const nagpur = o.districts.find((d) => d.district === "Nagpur")!;
+    expect(nagpur).toMatchObject({ posts: 2, views: 110 });
+    expect(o.districts.find((d) => d.district === "Wardha")).toMatchObject({ posts: 1, views: 100 });
+    expect(o.totals).toMatchObject({ posts: 2, views: 110 });
+    const per = Object.fromEntries((await alcPerformance({}, null)).items.map((x) => [x.alcCode, x.posts]));
+    expect(per).toMatchObject({ "9601": 2, "9602": 1, "9603": 1 });
+  });
+});

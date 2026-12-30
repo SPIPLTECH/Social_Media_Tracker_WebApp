@@ -19,7 +19,6 @@ export function DashboardView({ items, activity, districts }: { items: AlcRow[];
   const posted = shown.filter((a) => a.todayStatus === "POSTED").length;
   const posts = shown.reduce((n, a) => n + a.posts, 0);
   const views = shown.reduce((n, a) => n + a.views, 0);
-  const likes = shown.reduce((n, a) => n + a.likes, 0);
 
   const perDistrict = districts.map((d) => {
     const rows = items.filter((a) => a.district === d);
@@ -60,16 +59,17 @@ export function DashboardView({ items, activity, districts }: { items: AlcRow[];
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {/* A DCU (one district) sees no total-posts figure; likes are not shown to anyone. */}
+      <div className={`grid grid-cols-2 gap-4 ${multi ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         <Stat icon={Users} tone="bg-brand-50 text-brand-600" label="ALCs" value={fmt(shown.length)} />
         <Stat icon={Send} tone="bg-white/20 text-white" label="Posted today" value={fmt(posted)} suffix={`/ ${fmt(shown.length)}`} highlight />
-        <Stat icon={FileText} tone="bg-sky-50 text-sky-600" label="Total posts" value={fmt(posts)} />
-        <Stat icon={Eye} tone="bg-emerald-50 text-emerald-600" label="Total views" value={fmt(views)} foot={`${fmt(likes)} likes`} />
+        {multi && <Stat icon={FileText} tone="bg-sky-50 text-sky-600" label="Total posts" value={fmt(posts)} />}
+        <Stat icon={Eye} tone="bg-emerald-50 text-emerald-600" label="Total views" value={fmt(views)} />
       </div>
 
       <ActivityChart data={activity} title={multi ? "ALCs posted per day · all districts" : "ALCs posted per day"} height={220} />
 
-      <AlcBoard items={items} showDistrict={multi} district={district} onClearDistrict={() => setDistrict(null)} />
+      <AlcBoard items={items} showDistrict={multi} showTotals={multi} district={district} onClearDistrict={() => setDistrict(null)} />
     </div>
   );
 }
