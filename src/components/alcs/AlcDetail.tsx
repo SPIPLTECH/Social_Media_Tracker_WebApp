@@ -299,7 +299,6 @@ function InstagramActivity({ sync, posts }: { sync: Detail["alc"]["instagramSync
           ) : undefined
         }
       />
-      {status === "ERROR" && sync?.error && <p className="border-b border-slate-100 px-5 py-2 text-xs text-red-700">{sync.error}</p>}
       {posts.length === 0 ? (
         <p className="px-5 py-6 text-sm text-slate-500">{status === "OK" ? "No posts found on this account yet." : "No posts detected yet."}</p>
       ) : (
@@ -452,7 +451,7 @@ function OtherLinks({ alc }: { alc: Detail["alc"] }) {
       note:
         alc.youtubeSync?.status === "OK"
           ? `Tracked automatically${alc.youtubeSync.channelTitle ? ` · ${alc.youtubeSync.channelTitle}` : ""}`
-          : alc.youtubeSync?.error ?? "Tracked automatically (YouTube Data API)",
+          : "Tracked automatically (YouTube Data API)",
     },
   ];
   return (

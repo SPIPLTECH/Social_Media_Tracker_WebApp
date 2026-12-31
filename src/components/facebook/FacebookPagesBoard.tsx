@@ -116,7 +116,7 @@ export function FacebookPagesBoard() {
         <div className="space-y-5">
           <Card>
             <div className="flex flex-wrap items-start gap-3 p-5 text-sm">
-              {data.configured && !data.expiringSoon && !data.lastError ? (
+              {data.configured && !data.expiringSoon ? (
                 <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" aria-hidden />
               ) : (
                 <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" aria-hidden />
@@ -136,7 +136,6 @@ export function FacebookPagesBoard() {
                 ) : (
                   <p>Central account not set up yet: add FB_CENTRAL_USER_TOKEN in the settings.</p>
                 )}
-                {data.lastError && <p className="text-red-700">{data.lastError}</p>}
               </div>
             </div>
           </Card>
@@ -159,7 +158,7 @@ export function FacebookPagesBoard() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {data.linked.map((l) => {
-                      const ok = l.connectionStatus === "CONNECTED" && l.syncStatus !== "ERROR";
+                      const ok = l.connectionStatus === "CONNECTED";
                       return (
                         <tr key={l._id}>
                           <td className="px-5 py-3">
@@ -176,7 +175,7 @@ export function FacebookPagesBoard() {
                           <td className="px-4 py-3 text-slate-600">{when(l.connectedAt)}</td>
                           <td className="px-4 py-3">
                             <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
-                              {l.connectionStatus === "EXPIRED" ? "Access removed - ask the centre to give access again" : l.syncStatus === "ERROR" ? (l.syncError ?? "Error") : l.lastSuccessAt ? when(l.lastSuccessAt) : "Waiting for first read"}
+                              {l.connectionStatus === "EXPIRED" ? "Access removed - ask the centre to give access again" :  l.lastSuccessAt ? when(l.lastSuccessAt) : "Waiting for first read"}
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
