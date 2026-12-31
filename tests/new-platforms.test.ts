@@ -37,8 +37,8 @@ describe("YouTube links", () => {
     expect(normalizeLink("YOUTUBE", "@mychannel").url).toBe("https://www.youtube.com/@mychannel");
     expect(normalizeLink("YOUTUBE", "https://www.youtube.com/c/OldName").status).toBe("NEEDS_REVIEW");
     const video = normalizeLink("YOUTUBE", "https://youtu.be/dQw4w9WgXcQ?si=abc");
-    expect(video).toMatchObject({ status: "NEEDS_REVIEW", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", dedupeKey: "yt:video:dQw4w9WgXcQ" });
-    expect(video.issues).toContain("POST_OR_REEL_LINK");
+    expect(video).toMatchObject({ status: "VALID", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", dedupeKey: "yt:video:dQw4w9WgXcQ" });
+    expect(video.issues).toContain("VIDEO_LINK");
     expect(isUsableLink(video)).toBe(true);
     expect(normalizeLink("YOUTUBE", "https://www.youtube.com/watch?v=RbUk4Eg3mBk").dedupeKey).toBe("yt:video:RbUk4Eg3mBk");
     expect(isUsableLink(normalizeLink("YOUTUBE", "https://www.youtube.com/playlist?list=PL123"))).toBe(false);

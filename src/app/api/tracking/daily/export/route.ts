@@ -15,12 +15,12 @@ const LABEL: Record<DayStatus, string> = {
   NOT_POSTED: "Not posted",
   NOT_TRACKABLE: "Can't see profile (private / not found)",
   NOT_CONNECTED: "Facebook Page not connected",
-  NOT_CHECKED: "Not checked",
+  NOT_CHECKED: "No post yet",
   UNAVAILABLE: "Profile unavailable",
   NO_ACCOUNT: "No account",
   FUTURE: "-",
 };
-const SHORT: Record<DayStatus, string> = { POSTED: "Y", NO_HASHTAG: "#", NO_POST_YET: "N", NOT_POSTED: "N", NOT_TRACKABLE: "?", NOT_CONNECTED: "?", NOT_CHECKED: "?", UNAVAILABLE: "U", NO_ACCOUNT: "-", FUTURE: "" };
+const SHORT: Record<DayStatus, string> = { POSTED: "Y", NO_HASHTAG: "#", NO_POST_YET: "N", NOT_POSTED: "N", NOT_TRACKABLE: "?", NOT_CONNECTED: "?", NOT_CHECKED: "N", UNAVAILABLE: "U", NO_ACCOUNT: "-", FUTURE: "" };
 const ROW: Record<RowStatus, string> = { POSTED: "Posted", NOT_POSTED: "Not posted", TO_CHECK: "To check", NO_DATA: "-" };
 
 export const GET = handle(async (req) => {
@@ -52,7 +52,7 @@ export const GET = handle(async (req) => {
       "Facebook Likes": r.facebook.posts.reduce((n, p) => n + (p.likeCount ?? 0), 0),
       "Facebook Post Links": [...r.facebook.posts.map((p) => p.permalink), r.facebook.manual?.postUrl].filter(Boolean).join(" "),
     };
-    // Last 7 days as "IG/FB" with Y = posted, N = not posted, ? = not checked, U = unavailable.
+    // Last 7 days as "IG/FB" with Y = posted, N = not posted, ? = not connected / personal account, U = unavailable.
     for (const d of r.week) row[formatDay(d.day, { day: "numeric", month: "short" })] = `${SHORT[d.instagram]}/${SHORT[d.facebook]}`;
     return row;
   });

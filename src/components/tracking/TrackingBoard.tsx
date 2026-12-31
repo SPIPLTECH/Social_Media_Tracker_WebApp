@@ -68,7 +68,7 @@ const STATUS: Record<DayStatus, { label: string; cls: string; dot: string }> = {
   NOT_POSTED: { label: "Not posted", cls: "bg-red-50 text-red-700 ring-red-600/20", dot: "bg-red-500" },
   NOT_TRACKABLE: { label: "Can't see profile", cls: "bg-amber-50 text-amber-800 ring-amber-600/25", dot: "bg-amber-300" },
   NOT_CONNECTED: { label: "Not connected", cls: "bg-violet-50 text-violet-800 ring-violet-600/20", dot: "bg-violet-300" },
-  NOT_CHECKED: { label: "Not checked", cls: "bg-amber-50 text-amber-800 ring-amber-600/25", dot: "bg-slate-200" },
+  NOT_CHECKED: { label: "No post yet", cls: "bg-red-50 text-red-700 ring-red-600/20", dot: "bg-red-300" },
   UNAVAILABLE: { label: "Profile unavailable", cls: "bg-slate-100 text-slate-600 ring-slate-500/20", dot: "bg-slate-400" },
   NO_ACCOUNT: { label: "No account", cls: "bg-slate-50 text-slate-500 ring-slate-300", dot: "bg-white ring-1 ring-slate-300" },
   FUTURE: { label: "—", cls: "bg-white text-slate-400 ring-slate-200", dot: "bg-white ring-1 ring-slate-200" },
@@ -382,7 +382,7 @@ export function TrackingBoard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
       <p className="mt-4 text-xs leading-relaxed text-slate-500">
         <span className="font-medium text-slate-600">How to check:</span> filter <em>To check</em>, open each profile, then press <Check className="inline size-3" /> Posted or <X className="inline size-3" /> Not posted (or{" "}
         <EyeOff className="inline size-3" /> if the profile does not open). &nbsp;Week strip: rows Instagram, Facebook, YouTube — <Dot s="POSTED" /> posted · <Dot s="NOT_POSTED" /> not posted ·{" "}
-        <Dot s="NOT_CHECKED" /> not checked · <Dot s="UNAVAILABLE" /> unavailable. Meta does not share reach or views of other accounts.
+        <Dot s="UNAVAILABLE" /> unavailable. Meta does not share reach or views of other accounts.
       </p>
     </>
   );

@@ -39,12 +39,13 @@ export const LINK_ISSUES = {
   USERNAME_ONLY: { severity: "info", label: "Username only - converted to a profile URL" },
   USERNAME_ONLY_UNCONFIRMED: { severity: "review", label: "Username only - profile URL could not be confirmed" },
   HANDLE_FROM_TEXT: { severity: "info", label: "Profile handle extracted from surrounding text" },
-  SHARE_LINK: { severity: "review", label: "Share link - must be opened to confirm the profile" },
+  SHARE_LINK: { severity: "info", label: "Share link - the Page is found automatically" },
   POST_OR_REEL_LINK: { severity: "review", label: "Link points to a post/reel/video, not a profile" },
   MULTIPLE_LINKS: { severity: "review", label: "More than one link provided - first one used" },
   GROUP_LINK: { severity: "review", label: "Link points to a group, not a page/profile" },
   CUSTOM_URL: { severity: "review", label: "Old-style custom channel URL - add the @handle or /channel/ link" },
   TRACKING_PARAMS_REMOVED: { severity: "info", label: "Tracking parameters removed" },
+  VIDEO_LINK: { severity: "info", label: "Video link - the channel is found automatically" },
 } as const;
 
 export type LinkIssue = keyof typeof LINK_ISSUES;
@@ -328,7 +329,7 @@ function analyseYoutubeUrl(u: URL): Omit<NormalizedLink, "raw" | "status" | "alt
   // A video link: the sync finds the channel that uploaded it (videos.list), so it is still tracked.
   const videoId = host === "youtu.be" ? first : ["shorts", "live", "embed"].includes(first.toLowerCase()) ? segs[1] : first.toLowerCase() === "watch" ? u.searchParams.get("v") : null;
   if (videoId && YT_VIDEO_ID_RE.test(videoId)) {
-    return { url: `https://www.youtube.com/watch?v=${videoId}`, handle: null, dedupeKey: `yt:video:${videoId}`, issues: [...issues, "POST_OR_REEL_LINK"] };
+    return { url: `https://www.youtube.com/watch?v=${videoId}`, handle: null, dedupeKey: `yt:video:${videoId}`, issues: [...issues, "VIDEO_LINK"] };
   }
   if (host === "youtu.be" || ["watch", "shorts", "live", "embed", "playlist"].includes(first.toLowerCase())) {
     return { url: null, handle: null, dedupeKey: null, issues: [...issues, "POST_OR_REEL_LINK"] };

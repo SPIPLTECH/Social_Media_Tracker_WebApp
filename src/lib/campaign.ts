@@ -31,3 +31,9 @@ export function isCampaignPost(...texts: (string | null | undefined)[]): boolean
 
 /** Mongo filter for posts that count as campaign posts. */
 export const campaignPostFilter = (): { campaign?: true } => (campaignRuleOn() ? { campaign: true } : {});
+
+/** First day of the campaign (CAMPAIGN_START_DATE=YYYY-MM-DD); nothing before it is counted or shown. */
+export function campaignStart(): string {
+  const d = process.env.CAMPAIGN_START_DATE?.trim();
+  return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "0000-00-00";
+}

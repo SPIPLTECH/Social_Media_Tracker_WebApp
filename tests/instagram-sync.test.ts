@@ -220,7 +220,7 @@ describe("Daily tracking", () => {
     expect(byCode["6001"].instagram.posts[0]).toMatchObject({ productType: "REELS", permalink: "https://www.instagram.com/reel/X1/", likeCount: 3 });
     expect(byCode["6002"]).toMatchObject({ status: "TO_CHECK", instagram: { status: "NO_POST_YET" } });
     expect(byCode["6003"]).toMatchObject({ status: "TO_CHECK", instagram: { status: "NOT_TRACKABLE" } });
-    expect(byCode["6004"]).toMatchObject({ status: "TO_CHECK", instagram: { status: "NOT_CHECKED" } });
+    expect(byCode["6004"]).toMatchObject({ status: "TO_CHECK", instagram: { status: "NO_POST_YET" } });
     expect(data.summary).toMatchObject({ total: 4, posted: 1, toCheck: 3, notPosted: 0, instagramPosted: 1, facebookPosted: 0, reels: 1 });
     expect(data.items[0].week).toHaveLength(7);
 

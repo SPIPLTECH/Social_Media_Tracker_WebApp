@@ -4,7 +4,7 @@ import { SocialPost } from "@/models/SocialPost";
 import { ManualCheck } from "@/models/ManualCheck";
 import { addDays, dayRange, istDay } from "@/lib/dates";
 import { CAMPAIGN_DISTRICTS } from "@/lib/districts";
-import { campaignPostFilter } from "@/lib/campaign";
+import { campaignPostFilter, campaignStart } from "@/lib/campaign";
 import { getDailyTracking } from "./tracking";
 
 /**
@@ -30,11 +30,7 @@ function addPlatformPosts(t: AlcTotals, platform: string, n: number) {
   else if (platform === "YOUTUBE") t.youtubePosts += n;
 }
 
-/** First day counted in campaign totals (CAMPAIGN_START_DATE=YYYY-MM-DD); older posts are ignored. */
-export function campaignStart(): string {
-  const d = process.env.CAMPAIGN_START_DATE?.trim();
-  return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "0000-00-00";
-}
+export { campaignStart } from "@/lib/campaign";
 
 /** Per-ALC totals over the last `days` days (ending today, IST); `null` = since the campaign start. */
 async function alcTotals(alcIds: Types.ObjectId[], days: number | null) {

@@ -30,15 +30,15 @@ describe("dayStatus", () => {
     expect(dayStatus("2026-12-10", today, 0, { status: "NO_HANDLE" })).toBe("NOT_TRACKABLE");
   });
 
-  it("today: NO_POST_YET only after a successful check today", () => {
-    expect(dayStatus(today, today, 0, okSync("2026-12-16T03:00:00Z"))).toBe("NO_POST_YET"); // 08:30 IST today
-    expect(dayStatus(today, today, 0, okSync("2026-12-15T17:00:00Z"))).toBe("NOT_CHECKED"); // 22:30 IST yesterday
-    expect(dayStatus(today, today, 0, { status: "PENDING", lastSuccessAt: null })).toBe("NOT_CHECKED");
+  it("never shows 'not checked': today without a post is NO_POST_YET", () => {
+    expect(dayStatus(today, today, 0, okSync("2026-12-16T03:00:00Z"))).toBe("NO_POST_YET");
+    expect(dayStatus(today, today, 0, okSync("2026-12-15T17:00:00Z"))).toBe("NO_POST_YET");
+    expect(dayStatus(today, today, 0, { status: "PENDING", lastSuccessAt: null })).toBe("NO_POST_YET");
   });
 
-  it("past day: NOT_POSTED only when a successful check ran after the day ended", () => {
-    expect(dayStatus("2026-12-15", today, 0, okSync("2026-12-15T18:30:00Z"))).toBe("NOT_POSTED"); // 00:00 IST on the 16th
-    expect(dayStatus("2026-12-15", today, 0, okSync("2026-12-15T18:29:00Z"))).toBe("NOT_CHECKED"); // 23:59 IST on the 15th
+  it("a past day without a post is NOT_POSTED", () => {
+    expect(dayStatus("2026-12-15", today, 0, okSync("2026-12-15T18:30:00Z"))).toBe("NOT_POSTED");
+    expect(dayStatus("2026-12-15", today, 0, okSync("2026-12-15T18:29:00Z"))).toBe("NOT_POSTED");
   });
 
   it("uses the last successful check even when the latest check errored", () => {
@@ -63,7 +63,7 @@ describe("platform merge rules", () => {
     expect(instagramStatus(today, today, 0, { status: "NOT_PROFESSIONAL" }, null)).toEqual({ status: "NOT_TRACKABLE", source: null });
   });
   it("facebook: DCU checks fill in when nothing was detected automatically", () => {
-    expect(facebookStatus(today, today, 0, null, null)).toEqual({ status: "NOT_CHECKED", source: null });
+    expect(facebookStatus(today, today, 0, null, null)).toEqual({ status: "NO_POST_YET", source: "API" });
     expect(facebookStatus(today, today, 0, null, manual("POSTED"))).toEqual({ status: "POSTED", source: "MANUAL" });
     expect(facebookStatus(today, today, 0, null, null, { status: "MISSING", adminConfirmed: true })).toEqual({ status: "NO_ACCOUNT", source: null });
     expect(facebookStatus("2026-12-17", today, 0, null, null)).toEqual({ status: "FUTURE", source: null });
@@ -97,8 +97,8 @@ describe("Facebook Pages we cannot read yet", () => {
     expect(dayStatus(today, today, 0, waiting)).toBe("NOT_CONNECTED");
     expect(dayStatus(today, today, 1, waiting)).toBe("POSTED");
     expect(dayStatus(today, today, 0, { status: "ERROR", error: "Not a Facebook Page link (share/post link) - add the Page link" })).toBe("NOT_CONNECTED");
-    // A temporary API failure is still "not checked".
-    expect(dayStatus(today, today, 0, { status: "ERROR", error: "Meta API error" })).toBe("NOT_CHECKED");
+    // A temporary API failure does not show "not checked" either.
+    expect(dayStatus(today, today, 0, { status: "ERROR", error: "Meta API error" })).toBe("NO_POST_YET");
     expect(rowStatus("NO_POST_YET", "NOT_CONNECTED")).toBe("TO_CHECK");
   });
 });

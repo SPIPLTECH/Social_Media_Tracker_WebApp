@@ -35,12 +35,10 @@ export async function getSharedKeys(): Promise<{ facebook: string[]; instagram: 
 }
 
 /** Mongo filter matching a profile that still needs admin attention. */
-export function profileNeedsReviewFilter(field: ProfileField, sharedKeys: string[]): QueryFilter<ALCDoc>[] {
-  return [
-    { [`${field}.status`]: { $in: ["NEEDS_REVIEW", "INVALID"] } },
-    { [`${field}.status`]: "MISSING", [`${field}.adminConfirmed`]: { $ne: true } },
-    ...(sharedKeys.length ? [{ [`${field}.dedupeKey`]: { $in: sharedKeys }, [`${field}.adminConfirmed`]: { $ne: true } }] : []),
-  ];
+/** Only links that are actually wrong need attention; an empty link or an account shared by two ALCs does not. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for callers
+export function profileNeedsReviewFilter(field: ProfileField, _sharedKeys: string[]): QueryFilter<ALCDoc>[] {
+  return [{ [`${field}.status`]: { $in: ["NEEDS_REVIEW", "INVALID"] }, [`${field}.adminConfirmed`]: { $ne: true } }];
 }
 
 export function requiresReviewFilter(shared: { facebook: string[]; instagram: string[] }): QueryFilter<ALCDoc> {
@@ -53,12 +51,10 @@ interface ProfileLike {
   dedupeKey?: string | null;
 }
 
-export function profileNeedsReview(p: ProfileLike | null | undefined, sharedKeys: Set<string>): boolean {
-  if (!p) return true;
-  if (p.status === "NEEDS_REVIEW" || p.status === "INVALID") return true;
-  if (p.adminConfirmed) return false;
-  if (p.status === "MISSING") return true;
-  return !!p.dedupeKey && sharedKeys.has(p.dedupeKey);
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for callers
+export function profileNeedsReview(p: ProfileLike | null | undefined, _sharedKeys: Set<string>): boolean {
+  if (!p || p.adminConfirmed) return false;
+  return p.status === "NEEDS_REVIEW" || p.status === "INVALID";
 }
 
 export function escapeRegex(s: string): string {

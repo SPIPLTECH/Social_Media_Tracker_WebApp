@@ -43,8 +43,8 @@ const TODAY_LABEL: Record<string, string> = {
   NOT_POSTED: "Not posted",
   NOT_TRACKABLE: "Personal or private account - Meta can't read it automatically",
   NOT_CONNECTED: "Facebook not connected - the centre must give Page access to Mkcl Vidarbha East",
-  NOT_CHECKED: "Not checked yet",
-  UNAVAILABLE: "Not checked yet",
+  NOT_CHECKED: "Not posted yet today",
+  UNAVAILABLE: "Profile unavailable",
   NO_ACCOUNT: "No account",
 };
 
@@ -60,7 +60,7 @@ function PlatformChip({ label, status, href, connected = false }: { label: strin
     </>
   );
   const common = `inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs font-medium ring-1 ring-inset ${cls}`;
-  const title = `${PLATFORM_NAMES[label] ?? label}: ${TODAY_LABEL[status] ?? "Not checked yet"}${connected ? " · Page connected" : ""}`;
+  const title = `${PLATFORM_NAMES[label] ?? label}: ${TODAY_LABEL[status] ?? "Not posted yet today"}${connected ? " · Page connected" : ""}`;
   return href ? (
     <a href={href} target="_blank" rel="noopener noreferrer" title={title} className={`${common} hover:ring-slate-900/30`}>
       {body}
@@ -199,7 +199,7 @@ export function AlcBoard({
                   <span className="flex flex-wrap gap-1.5">
                     <PlatformChip label="IG" status={a.instagramToday} href={a.instagramUrl} />
                     <PlatformChip label="FB" status={a.facebookToday} href={a.facebookUrl} connected={a.facebookConnected} />
-                    {a.youtubeUrl && <PlatformChip label="YT" status={a.youtubeToday ?? "NOT_CHECKED"} href={a.youtubeUrl} />}
+                    {a.youtubeUrl && <PlatformChip label="YT" status={a.youtubeToday ?? "NO_POST_YET"} href={a.youtubeUrl} />}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right text-slate-600">{fmt(a.instagramPosts)}</td>

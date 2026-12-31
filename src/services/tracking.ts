@@ -2,9 +2,9 @@ import type { Types } from "mongoose";
 import { ALC } from "@/models/ALC";
 import { SocialPost } from "@/models/SocialPost";
 import { ManualCheck } from "@/models/ManualCheck";
-import { addDays, dayRange, istDay, istDayStart } from "@/lib/dates";
+import { addDays, dayRange, istDay } from "@/lib/dates";
 import { escapeRegex } from "./alc-helpers";
-import { campaignRuleOn } from "@/lib/campaign";
+import { campaignRuleOn, campaignStart } from "@/lib/campaign";
 
 /**
  * Per-platform, per-day status.
@@ -44,10 +44,9 @@ export function dayStatus(day: string, today: string, postCount: number, sync: S
   if (otherPosts > 0) return "NO_HASHTAG";
   if (sync?.status === "ERROR" && sync.error && NEEDS_CONNECTION.test(sync.error)) return "NOT_CONNECTED";
   if (sync?.status === "NO_HANDLE" || sync?.status === "NOT_PROFESSIONAL" || sync?.status === "NO_DATA") return "NOT_TRACKABLE";
-  const last = sync?.lastSuccessAt ? new Date(sync.lastSuccessAt) : null;
-  if (!last || last < istDayStart(day)) return "NOT_CHECKED";
-  if (day === today) return "NO_POST_YET";
-  return last >= istDayStart(addDays(day, 1)) ? "NOT_POSTED" : "NOT_CHECKED";
+  // Every account is checked through the day; until a post is found the day is "No post yet", and a past
+  // day without a post is "Not posted". (No "Not checked" state is shown.)
+  return day === today ? "NO_POST_YET" : "NOT_POSTED";
 }
 
 export interface ManualInfo {
@@ -223,6 +222,10 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
     manual.set(`${m.alcId}|${m.platform}|${m.date}`, { status: m.status as ManualInfo["status"], postUrl: m.postUrl ?? null, checkedByEmail: m.checkedByEmail, checkedAt: m.checkedAt });
   }
 
+  // Days before the campaign start are not tracked (shown as "-").
+  const campaignFrom = campaignStart();
+  const ps = (day: string, ...rest: Parameters<typeof platformStatus> extends [string, ...infer R] ? R : never) =>
+    day < campaignFrom ? { status: "FUTURE" as DayStatus, source: null } : platformStatus(day, ...rest);
   const rows = alcs.map((a) => {
     const id = String(a._id as Types.ObjectId);
     const metaSync = a.instagramSync ?? null;
@@ -232,14 +235,14 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
     const fbPosts = postsOnDate.get(`${id}|FACEBOOK`) ?? [];
     const igManual = manual.get(`${id}|INSTAGRAM|${query.date}`) ?? null;
     const fbManual = manual.get(`${id}|FACEBOOK|${query.date}`) ?? null;
-    const ig = platformStatus(query.date, today, n(counts, id, "INSTAGRAM", query.date), igSync, igManual, a.instagram, n(others, id, "INSTAGRAM", query.date));
+    const ig = ps(query.date, today, n(counts, id, "INSTAGRAM", query.date), igSync, igManual, a.instagram, n(others, id, "INSTAGRAM", query.date));
     const fbConnected = a.facebookConnection?.status === "CONNECTED" || !!a.facebookPartner?.pageId;
-    const fb = facebookOnlyIfConnected(platformStatus(query.date, today, n(counts, id, "FACEBOOK", query.date), fbSync, fbManual, a.facebook, n(others, id, "FACEBOOK", query.date)), fbConnected);
+    const fb = facebookOnlyIfConnected(ps(query.date, today, n(counts, id, "FACEBOOK", query.date), fbSync, fbManual, a.facebook, n(others, id, "FACEBOOK", query.date)), fbConnected);
     const ytSync = a.youtubeSync ?? null;
     const ytPosts = postsOnDate.get(`${id}|YOUTUBE`) ?? [];
     const ytManual = manual.get(`${id}|YOUTUBE|${query.date}`) ?? null;
     const ytProfile = a.youtube ?? { status: "MISSING" };
-    const yt = platformStatus(query.date, today, n(counts, id, "YOUTUBE", query.date), ytSync, ytManual, ytProfile, n(others, id, "YOUTUBE", query.date));
+    const yt = ps(query.date, today, n(counts, id, "YOUTUBE", query.date), ytSync, ytManual, ytProfile, n(others, id, "YOUTUBE", query.date));
     return {
       _id: id,
       alcCode: a.alcCode,
@@ -278,9 +281,9 @@ export async function getDailyTracking(query: TrackingQuery, scope: Record<strin
         const ytN = counts.get(`${id}|YOUTUBE|${d}`) ?? 0;
         return {
           day: d,
-          instagram: platformStatus(d, today, igN, igSync, manual.get(`${id}|INSTAGRAM|${d}`) ?? null, a.instagram, n(others, id, "INSTAGRAM", d)).status,
-          facebook: facebookOnlyIfConnected(platformStatus(d, today, fbN, fbSync, manual.get(`${id}|FACEBOOK|${d}`) ?? null, a.facebook, n(others, id, "FACEBOOK", d)), fbConnected).status,
-          youtube: platformStatus(d, today, ytN, ytSync, manual.get(`${id}|YOUTUBE|${d}`) ?? null, a.youtube ?? { status: "MISSING" }, n(others, id, "YOUTUBE", d)).status,
+          instagram: ps(d, today, igN, igSync, manual.get(`${id}|INSTAGRAM|${d}`) ?? null, a.instagram, n(others, id, "INSTAGRAM", d)).status,
+          facebook: facebookOnlyIfConnected(ps(d, today, fbN, fbSync, manual.get(`${id}|FACEBOOK|${d}`) ?? null, a.facebook, n(others, id, "FACEBOOK", d)), fbConnected).status,
+          youtube: ps(d, today, ytN, ytSync, manual.get(`${id}|YOUTUBE|${d}`) ?? null, a.youtube ?? { status: "MISSING" }, n(others, id, "YOUTUBE", d)).status,
           instagramPosts: igN,
           facebookPosts: fbN,
           youtubePosts: ytN,

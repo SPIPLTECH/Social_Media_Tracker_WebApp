@@ -17,9 +17,9 @@ describe("normalizeFacebookLink", () => {
     expect(fb("https://www.facebook.com/profile.php?id=100063872507262\n").status).toBe("VALID");
   });
 
-  it("flags share links for review and keeps their case-sensitive code", () => {
+  it("accepts share links (the Page is found automatically) and keeps their case-sensitive code", () => {
     const r = fb("https://www.facebook.com/share/1AJ9YkMde2/?mibextid=wwXIfr");
-    expect(r.status).toBe("NEEDS_REVIEW");
+    expect(r.status).toBe("VALID");
     expect(r.issues).toContain("SHARE_LINK");
     expect(r.url).toBe("https://www.facebook.com/share/1AJ9YkMde2/");
     expect(r.dedupeKey).toBe("fb:share:share/1AJ9YkMde2");
