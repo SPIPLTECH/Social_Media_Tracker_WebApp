@@ -9,6 +9,8 @@ import { useToast } from "@/components/ui/Toast";
 
 interface PendingPage {
   pageId: string;
+  suggestedAlcId: string | null;
+  suggestedAlc: string | null;
   pageName: string | null;
   username: string | null;
   firstSeenAt: string;
@@ -219,7 +221,7 @@ export function FacebookPagesBoard() {
                     <select
                       aria-label={`ALC for ${p.pageName ?? p.pageId}`}
                       className="input w-full sm:w-72"
-                      value={choice[p.pageId] ?? ""}
+                      value={choice[p.pageId] ?? (p.suggestedAlcId && freeAlcs.some((a) => a._id === p.suggestedAlcId) ? p.suggestedAlcId : "")}
                       onChange={(e) => setChoice((c) => ({ ...c, [p.pageId]: e.target.value }))}
                     >
                       <option value="">Choose the ALC…</option>
@@ -232,9 +234,9 @@ export function FacebookPagesBoard() {
                     </select>
                     <Button
                       variant="primary"
-                      disabled={!choice[p.pageId]}
+                      disabled={!(choice[p.pageId] ?? (p.suggestedAlcId && freeAlcs.some((a) => a._id === p.suggestedAlcId) ? p.suggestedAlcId : ""))}
                       loading={busy === p.pageId}
-                      onClick={() => post({ action: "link", pageId: p.pageId, alcId: choice[p.pageId] }, p.pageId, (r) => `${r.pageName ?? "Page"} linked to ${r.alcCode}`)}
+                      onClick={() => post({ action: "link", pageId: p.pageId, alcId: choice[p.pageId] ?? p.suggestedAlcId }, p.pageId, (r) => `${r.pageName ?? "Page"} linked to ${r.alcCode}`)}
                     >
                       Link
                     </Button>

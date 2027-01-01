@@ -13,7 +13,7 @@ export const GET = handle(async () => {
   const admin = await requireAdmin();
   await connectDB();
   const [status, alcs] = await Promise.all([
-    centralStatus(),
+    centralStatus({ scope: alcScope(admin), allDistricts: admin.role === "SUPER_ADMIN" || admin.assignedDistricts.length > 1 }),
     ALC.find(
       { ...alcScope(admin), isActive: true },
       { alcCode: 1, alcName: 1, district: 1, "facebook.url": 1, "facebookConnection.status": 1, "facebookConnection.pageId": 1, "facebookConnection.pageName": 1, "facebookConnection.connectedAt": 1, facebookSync: 1 },

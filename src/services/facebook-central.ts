@@ -88,6 +88,37 @@ export async function centralToken(fetchImpl: Fetch = fetch): Promise<string | n
   }
 }
 
+/** ALC codes (8-9 digits) written in a Page name. */
+const codesIn = (name: string | null | undefined): string[] => [...(name?.match(/\b\d{8,9}\b/g) ?? [])];
+
+const STOP_WORDS = new Set(["computer", "computers", "institute", "academy", "education", "educations", "centre", "center", "mkcl", "alc", "and", "the", "of", "classes", "technology", "technologies", "infotech", "point", "pvt", "ltd", "ai"]);
+const words = (s: string | null | undefined) =>
+  new Set((s ?? "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP_WORDS.has(w)));
+
+interface AlcLite {
+  _id: Types.ObjectId;
+  alcCode: string;
+  alcName: string;
+  district?: string | null;
+}
+
+/** The ALC a waiting Page most likely belongs to: code in the name, else the most shared name words (district words count too). */
+export function suggestAlc(pageName: string | null | undefined, alcs: AlcLite[]): AlcLite | null {
+  const code = codesIn(pageName);
+  const byCode = alcs.find((a) => code.includes(a.alcCode));
+  if (byCode) return byCode;
+  const pw = words(pageName);
+  let best: AlcLite | null = null;
+  let bestScore = 0;
+  for (const a of alcs) {
+    let score = 0;
+    for (const w of words(a.alcName)) if (pw.has(w)) score += 2;
+    if (a.district && pw.has(a.district.toLowerCase())) score += 1;
+    if (score > bestScore) [best, bestScore] = [a, score];
+  }
+  return bestScore >= 2 ? best : null;
+}
+
 const connection = (page: Page, token: string) => ({
   pageId: page.id,
   pageName: page.name ?? null,
@@ -151,9 +182,12 @@ export async function syncCentralPages(opts: { force?: boolean; fetchImpl?: Fetc
       await FacebookPageInbox.updateOne({ pageId: p.id }, { $set: { linkedAlcId: already._id, lastSeenAt: now } });
       continue;
     }
+    const codeInName = codesIn(p.name);
     const match = alcs.find((a) => {
       if (a.facebookConnection?.pageId) return false;
       if (a.facebookPageId === p.id) return true;
+      // Centres often write their ALC code in the Page name ("… MKCL ALC 64210065").
+      if (codeInName.includes(a.alcCode)) return true;
       const ref = pageRef(a.facebook?.resolvedUrl || a.facebook?.url)?.toLowerCase();
       return !!ref && (ref === p.id || (!!p.username && ref === p.username.toLowerCase()));
     });
@@ -225,11 +259,18 @@ export async function ignoreInboxPage(pageId: string, ignored: boolean) {
 }
 
 /** Status for the "Facebook Pages" screen and the dashboard reminder. */
-export async function centralStatus() {
-  const [doc, pending] = await Promise.all([
+export async function centralStatus(opts: { scope?: Record<string, unknown>; allDistricts?: boolean } = {}) {
+  const [doc, pendingAll, candidates] = await Promise.all([
     FacebookCentral.findOne({ key: "central" }, { accountName: 1, tokenExpiresAt: 1, lastSyncAt: 1, lastError: 1 }).lean(),
     FacebookPageInbox.find({ linkedAlcId: null, ignored: false }, { pageId: 1, pageName: 1, username: 1, firstSeenAt: 1 }).sort({ firstSeenAt: -1 }).lean(),
+    ALC.find({ isActive: true, "facebookConnection.pageId": { $in: [null, undefined] } }, { alcCode: 1, alcName: 1, district: 1 }).lean(),
   ]);
+  // A waiting Page has no district yet: guess its ALC from the name. District admins see only the Pages whose
+  // likely ALC is in their districts; MRCU / super admin see all.
+  const inScope = opts.allDistricts || !opts.scope ? null : new Set((await ALC.find({ ...opts.scope, isActive: true }, { _id: 1 }).lean()).map((a) => String(a._id)));
+  const pending = pendingAll
+    .map((p) => ({ p, s: suggestAlc(p.pageName, candidates as AlcLite[]) }))
+    .filter(({ s }) => !inScope || (s && inScope.has(String(s._id))));
   const expiresAt = doc?.tokenExpiresAt ?? null;
   const daysLeft = expiresAt ? Math.floor((expiresAt.getTime() - Date.now()) / 86400_000) : null;
   return {
@@ -240,6 +281,13 @@ export async function centralStatus() {
     expiringSoon: daysLeft !== null && daysLeft < 7,
     lastSyncAt: doc?.lastSyncAt ?? null,
     lastError: doc?.lastError ?? null,
-    pending: pending.map((p) => ({ pageId: p.pageId, pageName: p.pageName, username: p.username, firstSeenAt: p.firstSeenAt })),
+    pending: pending.map(({ p, s }) => ({
+      pageId: p.pageId,
+      pageName: p.pageName,
+      username: p.username,
+      firstSeenAt: p.firstSeenAt,
+      suggestedAlcId: s ? String(s._id) : null,
+      suggestedAlc: s ? `${s.alcCode} · ${s.alcName}${s.district ? ` (${s.district})` : ""}` : null,
+    })),
   };
 }

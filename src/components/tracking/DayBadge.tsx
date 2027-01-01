@@ -6,7 +6,7 @@ const CFG: Record<DayStatusValue, { label: string; tone: LozengeTone }> = {
   POSTED: { label: "Posted", tone: "success" },
   NOT_POSTED: { label: "Not posted", tone: "removed" },
   NO_POST_YET: { label: "Not yet", tone: "removed" },
-  NOT_TRACKABLE: { label: "Can't see", tone: "moved" },
+  NOT_TRACKABLE: { label: "Personal account", tone: "moved" },
   NOT_CONNECTED: { label: "Not connected", tone: "moved" },
   NO_HASHTAG: { label: "No hashtag", tone: "moved" },
   UNAVAILABLE: { label: "Unavailable", tone: "default" },

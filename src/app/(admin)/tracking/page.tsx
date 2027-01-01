@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { alcScope, getCurrentAdmin } from "@/lib/auth/server";
+import { viewMode } from "@/lib/roles";
 import { isValidDay, istDay } from "@/lib/dates";
 import { getDailyTracking } from "@/services/tracking";
 import { cacheKey, memo } from "@/lib/memo-cache";
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: "Daily Tracking" };
 export default async function DailyTrackingPage({ searchParams }: { searchParams: Promise<{ date?: string; alc?: string }> }) {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/login");
+  if (viewMode(admin) === "MRCU") redirect("/status");
   const sp = await searchParams;
   const today = istDay();
   const date = sp.date && isValidDay(sp.date) && sp.date <= today ? sp.date : today;

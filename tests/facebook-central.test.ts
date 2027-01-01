@@ -127,3 +127,39 @@ describe("unlinking a wrong Page", () => {
     expect((await centralStatus()).pending.map((p) => p.pageId)).toEqual(["777"]);
   });
 });
+
+describe("waiting Pages by district", () => {
+  it("suggests the ALC from a code or name words in the Page name", async () => {
+    const { suggestAlc } = await import("@/services/facebook-central");
+    const id = () => new mongoose.Types.ObjectId();
+    const alcs = [
+      { _id: id(), alcCode: "64210065", alcName: "AYUSH COMPUTER INSTITUTE", district: "Gadchiroli" },
+      { _id: id(), alcCode: "64210084", alcName: '" SHREE " COMPUTER INSTITUTE', district: "Gadchiroli" },
+      { _id: id(), alcCode: "44210189", alcName: "SHREE COMPUTER INSTITUTE", district: "Bhandara" },
+      { _id: id(), alcCode: "14210283", alcName: "Bright Computer Academy", district: "Nagpur" },
+    ];
+    expect(suggestAlc("Ayush Computer Institute-MKCL ALC 64210065", alcs)?.alcCode).toBe("64210065");
+    expect(suggestAlc("Shree Computer Institute, Gadchiroli, AI सोबत शिकूया", alcs)?.alcCode).toBe("64210084");
+    expect(suggestAlc("Random Page", alcs)).toBeNull();
+  });
+
+  it("links a Page automatically when its name contains the ALC code, and shows a DCU only their district's Pages", async () => {
+    const a = await alcWithFb("64210065", "https://www.facebook.com/profile.php?id=100067532226630", { district: "Gadchiroli" });
+    await alcWithFb("14210999", null, { alcName: "Bright Computer Academy", district: "Nagpur" });
+    await syncCentralPages({
+      fetchImpl: fakeGraph([
+        [
+          { id: "901", name: "Ayush Computer Institute-MKCL ALC 64210065", access_token: "pt-901" },
+          { id: "902", name: "Bright Computer Academy Nagpur", access_token: "pt-902" },
+          { id: "903", name: "Some Gadchiroli Page", access_token: "pt-903" },
+        ],
+      ]).impl,
+    });
+    expect((await ALC.findById(a._id).lean())?.facebookConnection).toMatchObject({ pageId: "901", status: "CONNECTED" });
+    const nagpur = await centralStatus({ scope: { district: { $in: ["Nagpur"] } } });
+    expect(nagpur.pending.map((p) => p.pageId)).toEqual(["902"]);
+    expect(nagpur.pending[0].suggestedAlc).toMatch(/^14210999/);
+    const all = await centralStatus({ allDistricts: true });
+    expect(all.pending.map((p) => p.pageId).sort()).toEqual(["902", "903"]);
+  });
+});

@@ -57,7 +57,7 @@ export default async function DistrictStatusPage({ searchParams }: { searchParam
 
       <div className="overflow-hidden glass rounded-xl ">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[840px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b-2 border-slate-200 text-xs font-semibold text-slate-500">
                 <th className="px-5 py-3.5">District</th>
@@ -65,6 +65,7 @@ export default async function DistrictStatusPage({ searchParams }: { searchParam
                 <th className="px-5 py-3.5">ALC Code</th>
                 <th className="px-5 py-3.5">Instagram</th>
                 <th className="px-5 py-3.5">Facebook</th>
+                <th className="px-5 py-3.5">YouTube</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -79,11 +80,14 @@ export default async function DistrictStatusPage({ searchParams }: { searchParam
                   <td className="px-5 py-3.5">
                     <DayBadge status={r.facebook.status} />
                   </td>
+                  <td className="px-5 py-3.5">
+                    <DayBadge status={r.youtube.status} />
+                  </td>
                 </tr>
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-5 py-12 text-center text-slate-500">
+                  <td colSpan={6} className="px-5 py-12 text-center text-slate-500">
                     No ALCs yet for these districts.
                   </td>
                 </tr>

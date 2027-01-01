@@ -357,9 +357,9 @@ export interface PublicDashboard {
 
 let publicCache: { at: number; data: PublicDashboard } | null = null;
 
-/** Public (unauthenticated) dashboard: aggregate numbers only, cached for 5 minutes. */
+/** Public (unauthenticated) dashboard: aggregate numbers only, cached for 1 minute (same as the admin dashboard). */
 export async function publicOverview(): Promise<PublicDashboard> {
-  if (publicCache && Date.now() - publicCache.at < 5 * 60_000) return publicCache.data;
+  if (publicCache && Date.now() - publicCache.at < 60_000) return publicCache.data;
   const [o, activity] = await Promise.all([districtOverview({}, null), activitySeries({})]);
   const data: PublicDashboard = {
     today: o.today,

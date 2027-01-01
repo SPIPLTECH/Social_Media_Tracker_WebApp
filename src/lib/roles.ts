@@ -46,7 +46,10 @@ const REGIONAL_NAV: NavItem[] = [
   { href: "/imports", label: "Upload list" },
 ];
 
-const NAV: Record<ViewMode, NavItem[]> = { DCU: DCU_NAV, MRCU: REGIONAL_NAV, SUPER: REGIONAL_NAV };
+/** MRCU only follows the region: no Facebook Pages linking, list uploads or daily ticking (DCUs do those). */
+const MRCU_NAV: NavItem[] = REGIONAL_NAV.filter((i) => !["/facebook-pages", "/imports", "/tracking"].includes(i.href));
+
+const NAV: Record<ViewMode, NavItem[]> = { DCU: DCU_NAV, MRCU: MRCU_NAV, SUPER: REGIONAL_NAV };
 
 export function navItems(admin: RoleLike | null): NavItem[] {
   return admin ? NAV[viewMode(admin)] : PUBLIC_NAV;

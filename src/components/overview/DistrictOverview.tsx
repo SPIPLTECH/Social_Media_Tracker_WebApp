@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CheckCircle2, Eye, FileText, Heart, MapPin, Users } from "lucide-react";
+import { CheckCircle2, Eye, Heart, MapPin } from "lucide-react";
 
 export interface DistrictRow {
   district: string;
@@ -22,17 +22,14 @@ export interface OverviewData {
 }
 
 type Metric = "posts" | "views" | "postedToday";
-const METRICS: { key: Metric; label: string }[] = [
-  { key: "posts", label: "Posts" },
-  { key: "views", label: "Reel views" },
-  { key: "postedToday", label: "Posted today" },
-];
+// The district comparison shows only how many ALCs posted today.
+const METRICS: { key: Metric; label: string }[] = [{ key: "postedToday", label: "ALCs posted today" }];
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 const BAR_COLOR = "#5146e5"; // single-series brand indigo
 
 export function DistrictOverview({ data, title, subtitle }: { data: OverviewData; title: string; subtitle: string }) {
-  const [metric, setMetric] = useState<Metric>("posts");
+  const [metric, setMetric] = useState<Metric>("postedToday");
   const { totals, districts, periodDays } = data;
   const metricLabel = METRICS.find((m) => m.key === metric)!.label;
   const todayPct = totals.alcs ? Math.round((totals.postedToday / totals.alcs) * 100) : 0;
@@ -45,11 +42,9 @@ export function DistrictOverview({ data, title, subtitle }: { data: OverviewData
       </div>
 
       {/* Summary */}
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat icon={FileText} tone="bg-brand-50 text-brand-700" label={`Posts · last ${periodDays} days`} value={fmt(totals.posts)} />
+      {/* Only today's posting count; posts, views and the tracked-ALC count are not shown here. */}
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:max-w-sm">
         <Stat icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="ALCs posted today" value={`${fmt(totals.postedToday)} / ${fmt(totals.alcs)}`} foot={`${todayPct}% of ALCs`} />
-        <Stat icon={Eye} tone="bg-violet-50 text-violet-700" label="Reel views" value={fmt(totals.views)} foot={`${fmt(totals.likes)} likes · ${fmt(totals.comments)} comments`} />
-        <Stat icon={Users} tone="bg-amber-50 text-amber-700" label="ALCs tracked" value={fmt(totals.alcs)} foot={`${totals.activeDistricts} of ${districts.length} districts active`} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-5">
@@ -60,7 +55,7 @@ export function DistrictOverview({ data, title, subtitle }: { data: OverviewData
               <h2 className="text-base font-semibold text-slate-900">District comparison</h2>
               <p className="text-xs text-slate-500">{metricLabel}{metric === "postedToday" ? "" : ` · last ${periodDays} days`}</p>
             </div>
-            <div role="group" aria-label="Measure" className="inline-flex rounded-sm bg-slate-100 p-0.5 text-xs">
+            <div role="group" aria-label="Measure" className={`${METRICS.length > 1 ? "inline-flex" : "hidden"} rounded-sm bg-slate-100 p-0.5 text-xs`}>
               {METRICS.map((m) => (
                 <button
                   key={m.key}

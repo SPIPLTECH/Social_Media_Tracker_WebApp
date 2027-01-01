@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentAdmin } from "@/lib/auth/server";
+import { viewMode } from "@/lib/roles";
 import { connectDB } from "@/lib/db";
 import { ALC } from "@/models/ALC";
 import { PageHeader } from "@/components/ui/primitives";
@@ -11,6 +12,7 @@ export const metadata: Metadata = { title: "Data Imports" };
 export default async function ImportsPage() {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/login");
+  if (viewMode(admin) === "MRCU") redirect("/dcu");
   const isSuper = admin.role === "SUPER_ADMIN";
   let districts = admin.assignedDistricts;
   if (isSuper) {

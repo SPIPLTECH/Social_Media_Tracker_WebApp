@@ -58,7 +58,7 @@ describe("roles", () => {
     expect(homePath({ role: "DISTRICT_ADMIN", assignedDistricts: ["Nagpur"] })).toBe("/dcu");
     expect(homePath({ role: "DISTRICT_ADMIN", assignedDistricts: ["Nagpur", "Wardha"] })).toBe("/dcu");
     expect(navItems(null).map((n) => n.href)).toEqual(["/login"]);
-    expect(navItems({ role: "DISTRICT_ADMIN", assignedDistricts: ["Nagpur", "Wardha"] }).map((n) => n.href)).toEqual(["/dcu", "/overview", "/status", "/tracking", "/alcs", "/facebook-pages", "/imports"]);
+    expect(navItems({ role: "DISTRICT_ADMIN", assignedDistricts: ["Nagpur", "Wardha"] }).map((n) => n.href)).toEqual(["/dcu", "/overview", "/status", "/alcs"]);
     expect(navItems({ role: "DISTRICT_ADMIN", assignedDistricts: ["Nagpur"] }).map((n) => n.href)).toEqual(["/dcu", "/tracking", "/alcs", "/facebook-pages", "/imports"]);
   });
 });

@@ -6,6 +6,7 @@ import { istDay } from "@/lib/dates";
 import { activitySeries, alcPerformance } from "@/services/overview";
 import { cacheKey, memo } from "@/lib/memo-cache";
 import { DashboardView } from "@/components/overview/DashboardView";
+import { RegionalDashboard } from "@/components/overview/RegionalDashboard";
 import Link from "next/link";
 import { centralStatus } from "@/services/facebook-central";
 
@@ -20,9 +21,9 @@ export default async function DashboardPage() {
   const [{ items }, activity, central] = await Promise.all([
     memo(cacheKey("alcPerformance", scope), 60_000, () => alcPerformance(scope, null)),
     memo(cacheKey("activitySeries", scope), 60_000, () => activitySeries(scope)),
-    centralStatus().catch(() => null),
+    centralStatus({ scope, allDistricts: admin.role === "SUPER_ADMIN" || admin.assignedDistricts.length > 1 }).catch(() => null),
   ]);
-  const fbNotice = central
+  const fbNotice = central && !(admin.role !== "SUPER_ADMIN" && admin.assignedDistricts.length > 1)
     ? central.expiringSoon
       ? `Facebook central account token expires in ${central.daysLeft} day(s) - add a new FB_CENTRAL_USER_TOKEN.`
       : central.pending.length
@@ -48,7 +49,12 @@ export default async function DashboardPage() {
           {fbNotice} Open Facebook Pages →
         </Link>
       )}
-      <DashboardView items={JSON.parse(JSON.stringify(items))} activity={JSON.parse(JSON.stringify(activity.days))} districts={districts} />
+      {/* MRCU (several districts, not super admin): the simple regional view. */}
+      {multi && admin.role !== "SUPER_ADMIN" ? (
+        <RegionalDashboard items={JSON.parse(JSON.stringify(items))} districts={districts} />
+      ) : (
+        <DashboardView items={JSON.parse(JSON.stringify(items))} activity={JSON.parse(JSON.stringify(activity.days))} districts={districts} />
+      )}
     </>
   );
 }
